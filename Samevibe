@@ -1,0 +1,2262 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>SameVibe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+<!-- Early Error Catcher (Syntax ya SDK error par black screen ki jagah message dikhayega) -->
+<script>
+  (function () {
+    function showFatal(title, msg, extra) {
+      var box = document.getElementById("fatalErr");
+      if (!box) {
+        box = document.createElement("div");
+        box.id = "fatalErr";
+        box.style.cssText = "position:fixed;inset:0;z-index:9999;background:#0F0D15;color:#F4F2FA;padding:24px;font-family:system-ui,sans-serif;overflow:auto;";
+        (document.body || document.documentElement).appendChild(box);
+      }
+      box.innerHTML =
+        '<div style="max-width:520px;margin:40px auto;background:#181524;border:1px solid #F87171;border-radius:18px;padding:20px;">' +
+        '<h2 style="color:#F87171;margin:0 0 10px;font-size:20px;">' + title + '</h2>' +
+        '<p style="margin:0 0 10px;font-size:14px;line-height:1.5;word-break:break-word;">' + msg + '</p>' +
+        (extra ? '<p style="margin:0;font-size:12px;color:#A7A0BC;">' + extra + '</p>' : '') +
+        '</div>';
+    }
+    window.addEventListener("error", function (e) {
+      var appEl = document.getElementById("app");
+      if (!appEl || !appEl.innerHTML.trim()) {
+        showFatal(
+          "Code / Config Error",
+          (e.message || "Unknown script error").replace(/[&<>]/g, function (c) {
+            return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c];
+          }),
+          "Line: " + (e.lineno || "?") + " — FIREBASE_CONFIG ke comma (,), quotes (\"\") aur brackets { } check karo."
+        );
+      }
+    });
+  })();
+</script>
+
+<!-- Firebase SDK v10 Compat -->
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
+
+<style>
+  :root, [data-theme="dark"] {
+    --primary: #8B5CF6;
+    --primary-bright: #A78BFA;
+    --on-primary: #FFFFFF;
+    --primary-container: #2B1F4E;
+    --on-primary-container: #A78BFA;
+    --secondary: #F43F5E;
+    --secondary-container: #441628;
+    --on-secondary-container: #FDA4AF;
+    --emerald: #10B981;
+    --emerald-soft: #0E2F26;
+    --amber: #F59E0B;
+    --error: #F87171;
+    --bg: #0F0D15;
+    --surface: #181524;
+    --surface-high: #221E33;
+    --surface-highest: #2D2742;
+    --outline: #332D49;
+    --outline-variant: #28233A;
+    --text: #F4F2FA;
+    --muted: #A7A0BC;
+  }
+
+  [data-theme="light"] {
+    --primary: #6D28D9;
+    --primary-bright: #8B5CF6;
+    --on-primary: #FFFFFF;
+    --primary-container: #EDE9FE;
+    --on-primary-container: #4C1D95;
+    --secondary: #F43F5E;
+    --secondary-container: #FFE4E6;
+    --on-secondary-container: #881337;
+    --emerald: #059669;
+    --emerald-soft: #D1FAE5;
+    --amber: #F59E0B;
+    --error: #DC2626;
+    --bg: #F7F5FC;
+    --surface: #FFFFFF;
+    --surface-high: #EEEAF8;
+    --surface-highest: #E5DFF4;
+    --outline: #DAD3EC;
+    --outline-variant: #E7E2F3;
+    --text: #171324;
+    --muted: #655D7A;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 14px; line-height: 1.45; }
+  button, input, select, textarea { font-family: inherit; font-size: inherit; color: inherit; }
+  button { cursor: pointer; border: none; background: transparent; }
+  h1, h2, h3, .font-display { font-family: 'Outfit', system-ui, sans-serif; }
+
+  .hidden { display: none !important; }
+  .app-root { height: 100%; width: 100%; position: relative; overflow: hidden; }
+
+  /* Banners & Toasts */
+  .offline-banner {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 200;
+    background: var(--amber); color: #1A1200; font-size: 12px; font-weight: 600;
+    padding: 8px 16px; display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .toast {
+    position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 300;
+    max-width: min(460px, calc(100% - 32px)); width: 100%;
+    padding: 12px 16px; border-radius: 14px; font-size: 14px; font-weight: 500;
+    background: var(--surface-highest); color: var(--text); border: 1px solid var(--outline);
+    box-shadow: 0 12px 28px rgba(0,0,0,0.35); transition: opacity .2s, transform .2s;
+  }
+  .toast.error { background: var(--error); color: #fff; border-color: var(--error); }
+
+  /* Shared Components */
+  .logo-mark {
+    border-radius: 28%; border: 1px solid color-mix(in srgb, var(--outline) 65%, transparent);
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    background: #141022; overflow: hidden;
+  }
+  .avatar {
+    border-radius: 50%; position: relative; flex-shrink: 0; display: inline-flex;
+    align-items: center; justify-content: center; color: #fff; font-weight: 700;
+    background: linear-gradient(135deg, #8B5CF6, rgba(244,63,94,.85));
+  }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--primary) 45%, transparent); }
+  .online-dot {
+    position: absolute; bottom: 0; right: 0; border-radius: 50%;
+    background: var(--emerald); border: 2px solid var(--surface);
+  }
+  .btn {
+    min-height: 44px; padding: 0 18px; border-radius: 14px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    transition: opacity .15s, transform .1s, background .15s;
+  }
+  .btn:active { transform: scale(.98); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-primary { background: var(--primary); color: var(--on-primary); }
+  .btn-outline { background: transparent; border: 1px solid var(--outline); color: var(--text); }
+  .btn-danger { background: var(--error); color: #fff; }
+  .btn-text { color: var(--primary); min-height: 40px; padding: 0 10px; border-radius: 10px; }
+  .btn-text.danger { color: var(--error); }
+  .btn-full { width: 100%; }
+  .icon-btn {
+    min-width: 44px; min-height: 44px; border-radius: 50%; display: inline-flex;
+    align-items: center; justify-content: center; color: var(--text);
+  }
+  .icon-btn:hover { background: var(--surface-high); }
+  .card {
+    background: var(--surface); border: 1px solid var(--outline-variant);
+    border-radius: 20px; padding: 16px;
+  }
+  .card-strong { border-color: var(--outline); border-radius: 22px; }
+  .field { display: flex; flex-direction: column; gap: 5px; width: 100%; }
+  .field label { font-size: 12px; font-weight: 600; color: var(--muted); }
+  .input, .select, .textarea {
+    width: 100%; background: var(--bg); border: 1px solid var(--outline);
+    border-radius: 14px; padding: 12px 14px; outline: none; color: var(--text);
+  }
+  .input:focus, .select:focus, .textarea:focus { border-color: var(--primary); }
+  .textarea { resize: vertical; min-height: 76px; }
+  .hint { font-size: 11px; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+  .chip-row::-webkit-scrollbar { display: none; }
+  .chip {
+    min-height: 36px; padding: 6px 13px; border-radius: 10px; font-size: 12px; font-weight: 600;
+    border: 1px solid var(--outline); background: transparent; color: var(--muted); white-space: nowrap;
+  }
+  .chip.active { background: var(--primary-container); color: var(--on-primary-container); border-color: color-mix(in srgb, var(--primary) 50%, transparent); }
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px;
+    border-radius: 999px; font-size: 11px; font-weight: 600;
+    background: var(--surface-high); color: var(--muted);
+  }
+  .pill.shared { background: var(--primary-container); color: var(--on-primary-container); border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent); }
+  .pill.online { background: color-mix(in srgb, var(--emerald) 16%, transparent); color: var(--emerald); }
+  .stat-pill {
+    flex: 1; background: var(--surface-high); border-radius: 14px;
+    padding: 10px 8px; text-align: center;
+  }
+  .stat-pill strong { display: block; font-size: 16px; }
+  .stat-pill span { font-size: 11px; color: var(--muted); }
+  .switch { position: relative; width: 46px; height: 26px; flex-shrink: 0; display: inline-block; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch span {
+    position: absolute; inset: 0; border-radius: 999px; background: var(--surface-highest);
+    border: 1px solid var(--outline); transition: .2s; cursor: pointer;
+  }
+  .switch span::before {
+    content: ""; position: absolute; width: 20px; height: 20px; left: 2px; top: 2px;
+    border-radius: 50%; background: var(--muted); transition: .2s;
+  }
+  .switch input:checked + span { background: var(--primary); border-color: var(--primary); }
+  .switch input:checked + span::before { transform: translateX(20px); background: #fff; }
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+  /* Onboarding & Auth */
+  .center-screen {
+    height: 100%; overflow-y: auto; padding: 20px 24px;
+    display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+    background: linear-gradient(180deg, rgba(139,92,246,.22), var(--bg) 42%, var(--bg));
+  }
+  .auth-bg {
+    background: radial-gradient(circle at 50% 18%, rgba(139,92,246,.28), rgba(244,63,94,.08) 45%, var(--bg) 78%);
+  }
+  .center-inner { width: 100%; max-width: 480px; min-height: calc(100vh - 40px); display: flex; flex-direction: column; justify-content: space-between; gap: 18px; }
+  .slide-art { width: 100%; height: 240px; border-radius: 28px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  .dots { display: flex; justify-content: center; align-items: center; gap: 8px; }
+  .dot { height: 8px; width: 8px; border-radius: 999px; background: var(--surface-highest); transition: width .25s, background .25s; }
+  .dot.active { width: 28px; background: var(--primary); }
+  .setup-screen { height: 100%; overflow-y: auto; padding: 18px 20px 40px; display: flex; justify-content: center; }
+  .setup-inner { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 16px; }
+  .safety-box {
+    display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px;
+    background: color-mix(in srgb, var(--primary-container) 55%, transparent); color: var(--on-primary-container); font-size: 12px;
+  }
+  .warn-box {
+    width: 100%; padding: 10px 12px; border-radius: 12px; font-size: 12px;
+    background: color-mix(in srgb, var(--amber) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--amber) 45%, transparent);
+    color: var(--amber); text-align: center; word-break: break-word;
+  }
+  .err-box {
+    width: 100%; padding: 10px 12px; border-radius: 12px; font-size: 12px;
+    background: color-mix(in srgb, var(--error) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--error) 50%, transparent);
+    color: var(--error); text-align: center; word-break: break-word;
+  }
+
+  /* Spinner */
+  .spinner {
+    width: 28px; height: 28px; border-radius: 50%;
+    border: 3px solid var(--surface-highest); border-top-color: var(--primary);
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Main Adaptive Shell */
+  .shell { height: 100%; width: 100%; display: flex; flex-direction: column; }
+  .nav-rail {
+    display: none; width: 86px; background: var(--surface); border-right: 1px solid var(--outline-variant);
+    flex-direction: column; align-items: center; padding: 16px 6px; gap: 10px; flex-shrink: 0;
+  }
+  .shell-main { flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .topbar {
+    background: var(--surface); border-bottom: 1px solid var(--outline-variant);
+    padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+  }
+  .topbar-brand { display: flex; align-items: center; gap: 10px; }
+  .topbar-brand h2 { font-size: 19px; line-height: 1.1; }
+  .topbar-brand span { font-size: 11px; color: var(--muted); }
+  .content-scroll { flex: 1; overflow-y: auto; min-height: 0; }
+  .content-wrap { width: 100%; max-width: 680px; margin: 0 auto; padding: 14px 16px 24px; display: flex; flex-direction: column; gap: 12px; }
+  .bottom-nav {
+    background: var(--surface); border-top: 1px solid var(--outline-variant);
+    display: flex; justify-content: space-around; padding: 6px 4px; flex-shrink: 0;
+  }
+  .nav-item {
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 3px; flex: 1; min-width: 54px; max-width: 82px; min-height: 52px; border-radius: 14px;
+    color: var(--muted); font-size: 10.5px; font-weight: 600;
+  }
+  .nav-item .nav-pill { padding: 4px 12px; border-radius: 999px; display: inline-flex; position: relative; }
+  .nav-item.active { color: var(--text); }
+  .nav-item.active .nav-pill { background: var(--primary-container); color: var(--on-primary-container); }
+  .badge {
+    position: absolute; top: -4px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px;
+    border-radius: 999px; background: var(--primary); color: #fff; font-size: 10px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+
+  @media (min-width: 600px) {
+    .shell { flex-direction: row; }
+    .nav-rail { display: flex; }
+    .nav-rail .nav-item { flex: 0 0 auto; width: 100%; max-width: none; }
+    .bottom-nav { display: none; }
+  }
+
+  /* Discover */
+  .search-row { display: flex; gap: 8px; align-items: center; }
+  .search-box { flex: 1; position: relative; }
+  .search-box .input { padding-left: 38px; padding-right: 36px; border-radius: 16px; }
+  .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+  .clear-btn { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; border-radius: 50%; color: var(--muted); }
+  .refresh-box { background: var(--surface-high); border: 1px solid var(--outline); border-radius: 14px; display: inline-flex; }
+  .user-head { display: flex; gap: 12px; align-items: center; }
+  .user-meta { flex: 1; min-width: 0; }
+  .user-name-row { display: flex; align-items: center; gap: 8px; }
+  .user-name { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub { font-size: 12px; color: var(--muted); }
+  .bio-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .btn-row { display: flex; gap: 10px; }
+  .btn-row > * { flex: 1; }
+  .empty-card { text-align: center; padding: 32px 24px; display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 16px; }
+
+  /* Chats */
+  .conv-item { cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 14px; transition: border-color .15s; }
+  .conv-item.unread { border-color: color-mix(in srgb, var(--primary) 55%, transparent); }
+  .conv-top, .conv-bottom { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .conv-preview { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+  .conv-item.unread .conv-preview { color: var(--text); font-weight: 600; }
+  .unread-count { background: var(--primary); color: #fff; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; }
+
+  /* World Chat (All Chat) */
+  .world-shell { flex: 1; display: flex; flex-direction: column; min-height: 0; width: 100%; max-width: 760px; margin: 0 auto; }
+  .world-bar {
+    background: var(--surface); border-bottom: 1px solid var(--outline-variant);
+    padding: 10px 14px; display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-shrink: 0; flex-wrap: wrap;
+  }
+  .world-bar-info { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .world-paused-bar {
+    background: color-mix(in srgb, var(--amber) 14%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--amber) 40%, transparent);
+    color: var(--amber); font-size: 12px; font-weight: 600;
+    padding: 8px 14px; text-align: center; flex-shrink: 0;
+  }
+  .world-notice {
+    margin: 2px auto 8px; max-width: 520px; text-align: center;
+    padding: 8px 12px; border-radius: 12px; font-size: 11px; color: var(--muted);
+    background: color-mix(in srgb, var(--surface-high) 70%, transparent);
+    border: 1px solid var(--outline-variant);
+  }
+  .world-msg { display: flex; align-items: flex-end; gap: 8px; }
+  .world-msg.mine { justify-content: flex-end; }
+  .world-msg-col { display: flex; flex-direction: column; max-width: min(78%, 380px); gap: 2px; min-width: 0; }
+  .world-msg.mine .world-msg-col { align-items: flex-end; }
+  .world-sender {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600;
+    color: var(--primary-bright); cursor: pointer; padding-left: 4px; width: fit-content;
+  }
+  .world-sender .handle { color: var(--muted); font-weight: 500; }
+  .world-admin-badge {
+    font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 6px;
+    background: var(--primary-container); color: var(--on-primary-container);
+    border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent);
+  }
+  .world-msg .bubble { max-width: 100%; }
+  .world-msg-actions { display: flex; flex-direction: column; gap: 2px; opacity: .78; }
+  .world-msg-actions .icon-btn { min-width: 28px; min-height: 28px; font-size: 12px; color: var(--muted); }
+  .world-reply-quote {
+    font-size: 11px; padding: 5px 8px; margin-bottom: 5px; border-radius: 8px;
+    border-left: 3px solid var(--primary-bright);
+    background: color-mix(in srgb, var(--bg) 45%, transparent);
+    color: inherit; opacity: .9; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .world-msg.mine .world-reply-quote { border-left-color: rgba(255,255,255,.75); background: rgba(0,0,0,.18); }
+  .reply-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 7px 14px; background: var(--surface-high);
+    border-top: 1px solid var(--outline-variant); font-size: 12px; flex-shrink: 0;
+  }
+  .reply-bar-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .world-pinned-card {
+    display: flex; align-items: center; gap: 12px; padding: 14px; cursor: pointer;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--primary-container) 78%, var(--surface)), color-mix(in srgb, var(--secondary-container) 45%, var(--surface)));
+    border: 1px solid color-mix(in srgb, var(--primary) 50%, transparent);
+    border-radius: 20px;
+  }
+  .world-icon-circle {
+    width: 50px; height: 50px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: 24px;
+    background: linear-gradient(135deg, #8B5CF6, #F43F5E); color: #fff;
+  }
+
+  /* Overlays */
+  .overlay { position: fixed; inset: 0; z-index: 90; background: var(--bg); display: flex; flex-direction: column; }
+  .overlay-header {
+    background: var(--surface); border-bottom: 1px solid var(--outline-variant);
+    padding: 8px 10px; display: flex; align-items: center; gap: 8px; flex-shrink: 0; position: relative;
+  }
+  .messages-scroll { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .msg-row { display: flex; align-items: flex-end; gap: 4px; }
+  .msg-row.mine { justify-content: flex-end; }
+  .bubble {
+    max-width: min(78%, 340px); padding: 9px 14px; border-radius: 18px 18px 18px 4px;
+    background: var(--surface-high); color: var(--text); word-break: break-word;
+  }
+  .msg-row.mine .bubble, .world-msg.mine .bubble { background: var(--primary); color: #fff; border-radius: 18px 18px 4px 18px; }
+  .bubble.deleted { font-style: italic; opacity: .75; }
+  .bubble-meta { display: flex; justify-content: flex-end; align-items: center; gap: 4px; font-size: 10px; opacity: .8; margin-top: 3px; }
+  .composer {
+    background: var(--surface); border-top: 1px solid var(--outline-variant);
+    padding: 10px 12px; display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+  }
+  .composer .input { border-radius: 24px; }
+  .send-btn { width: 46px; height: 46px; border-radius: 50%; background: var(--primary); color: #fff; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .send-btn:disabled { background: var(--surface-high); color: var(--muted); cursor: not-allowed; }
+  .menu-pop {
+    position: absolute; right: 12px; top: 56px; background: var(--surface-high);
+    border: 1px solid var(--outline); border-radius: 14px; min-width: 170px;
+    box-shadow: 0 12px 26px rgba(0,0,0,.35); overflow: hidden; z-index: 120;
+  }
+  .menu-pop button { width: 100%; padding: 12px 14px; text-align: left; display: flex; align-items: center; gap: 10px; }
+  .menu-pop button:hover { background: var(--surface-highest); }
+
+  /* Alerts */
+  .ann-card { border-radius: 18px; padding: 14px; display: flex; gap: 12px; border: 1px solid; }
+  .ann-card.info { background: color-mix(in srgb, var(--primary) 11%, transparent); border-color: color-mix(in srgb, var(--primary) 45%, transparent); }
+  .ann-card.warning { background: color-mix(in srgb, var(--amber) 11%, transparent); border-color: color-mix(in srgb, var(--amber) 45%, transparent); }
+  .ann-card.urgent { background: color-mix(in srgb, var(--error) 12%, transparent); border-color: color-mix(in srgb, var(--error) 50%, transparent); }
+  .notif-item { display: flex; align-items: center; gap: 12px; padding: 14px; cursor: pointer; }
+  .notif-item.unread { background: color-mix(in srgb, var(--primary-container) 32%, var(--surface)); border-color: color-mix(in srgb, var(--primary) 42%, transparent); }
+  .notif-icon { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .unread-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--primary); flex-shrink: 0; }
+
+  /* Admin */
+  .metrics-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .metric-card { background: var(--surface); border: 1px solid var(--outline-variant); border-radius: 16px; padding: 14px; }
+  .metric-card span { font-size: 11px; color: var(--muted); }
+  .metric-card strong { display: block; font-size: 22px; margin-top: 4px; font-family: 'Outfit', sans-serif; }
+  .admin-shortcut {
+    background: color-mix(in srgb, var(--primary-container) 55%, transparent);
+    border: 1px solid color-mix(in srgb, var(--primary) 50%, transparent);
+    border-radius: 20px; padding: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+
+  /* Bottom Sheet & Dialog Modals */
+  .backdrop { position: fixed; inset: 0; z-index: 150; background: rgba(0,0,0,.58); display: flex; align-items: flex-end; justify-content: center; }
+  .backdrop.center { align-items: center; padding: 20px; }
+  .sheet {
+    width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto;
+    background: var(--surface); border-radius: 26px 26px 0 0; border-top: 1px solid var(--outline);
+    padding: 20px 22px 26px; display: flex; flex-direction: column; gap: 14px;
+  }
+  .sheet-handle { width: 38px; height: 4px; border-radius: 99px; background: var(--outline); margin: 0 auto 2px; }
+  .dialog {
+    width: 100%; max-width: 420px; max-height: 88vh; overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--outline); border-radius: 22px;
+    padding: 22px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .radio-row { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 10px; cursor: pointer; }
+  .radio-row:hover { background: var(--surface-high); }
+</style>
+</head>
+<body>
+<div id="offlineBanner" class="offline-banner hidden">⚠️ You are offline. Changes will sync when reconnected.</div>
+<div id="toast" class="toast hidden"></div>
+<div id="app" class="app-root"></div>
+<div id="modalRoot"></div>
+
+<script>
+(() => {
+  
+  const FIREBASE_CONFIG = {
+  apiKey: "AIza...",
+  authDomain: "mera-app.firebaseapp.com",
+  databaseURL: "https://mera-app-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "mera-app",
+  storageBucket: "mera-app.firebasestorage.app",
+  messagingSenderId: "123456",
+  appId: "1:123456:web:abc"
+};
+
+
+  function validateFirebaseConfig(cfg) {
+    if (!cfg || !cfg.apiKey || String(cfg.apiKey).trim() === "YOUR_API_KEY") {
+      return { configured: false, error: "" };
+    }
+    if (!window.firebase || !firebase.auth || !firebase.database) {
+      return { configured: false, error: "Firebase SDK load nahi hua. Internet check karo ya ad-blocker band karke refresh karo." };
+    }
+    const dbUrl = String(cfg.databaseURL || "").trim();
+    if (!dbUrl || dbUrl.includes("YOUR_PROJECT_ID")) {
+      return { configured: false, error: "FIREBASE_CONFIG me databaseURL missing hai. Firebase Console -> Realtime Database se https://... wala URL copy karke daalo." };
+    }
+    if (!/^https:\/\/.+/.test(dbUrl)) {
+      return { configured: false, error: "databaseURL galat hai — ye https:// se start hona chahiye." };
+    }
+    if (!cfg.authDomain || String(cfg.authDomain).includes("YOUR_PROJECT_ID")) {
+      return { configured: false, error: "FIREBASE_CONFIG me authDomain sahi nahi hai." };
+    }
+    return { configured: true, error: "" };
+  }
+
+  const check = validateFirebaseConfig(FIREBASE_CONFIG);
+  let isFirebaseConfigured = check.configured;
+  let firebaseInitError = check.error;
+  let auth = null;
+  let db = null;
+  let myUid = null;
+
+  if (isFirebaseConfigured) {
+    try {
+      if (!firebase.apps.length) {
+        firebase.initializeApp(FIREBASE_CONFIG);
+      }
+      auth = firebase.auth();
+      db = firebase.database();
+    } catch (err) {
+      isFirebaseConfigured = false;
+      firebaseInitError = "Firebase init error: " + (err && err.message ? err.message : String(err));
+    }
+  }
+
+  const isLocalFile = window.location.protocol === "file:" || window.location.protocol === "content:";
+
+  const APP_VERSION = "1.0.0";
+  const ADMIN_EMAIL = "g40297384@gmail.com";
+  const DEFAULT_INTERESTS = ["Gaming","Movies","Music","Technology","Travel","Sports","Books","Anime","Education","Photography","Art","Fitness","Entertainment","Business"];
+  const AGE_RANGES = [
+    { value: "13-17", label: "13–17 (Teen Community)", minorGroup: true },
+    { value: "18-24", label: "18–24", minorGroup: false },
+    { value: "25-34", label: "25–34", minorGroup: false },
+    { value: "35-44", label: "35–44", minorGroup: false },
+    { value: "45+", label: "45+", minorGroup: false }
+  ];
+  const COUNTRIES = ["India","United States","United Kingdom","Canada","Australia","Germany","France","Japan","South Korea","Singapore","United Arab Emirates","Brazil","Indonesia","Philippines","Other"];
+  const REPORT_REASONS = [
+    "Harassment or bullying",
+    "Spam or scam",
+    "Inappropriate or explicit content",
+    "Impersonation or fake profile",
+    "Hate speech or abuse",
+    "Age policy violation / safety concern"
+  ];
+  const PREFS_KEY = "samevibe_prefs_v2";
+
+  const SLIDES = [
+    { badge: "DISCOVER", title: "Connect by What You Love", body: "Find genuine people who match your music taste, gaming passions, creative hobbies, and curiosity.", bg: "linear-gradient(135deg,#2B1F4E,#4C1D95,#F43F5E44)", svg: `<svg width="160" height="120" viewBox="0 0 160 120" fill="none"><circle cx="52" cy="60" r="28" fill="#8B5CF6" fill-opacity=".35" stroke="#A78BFA" stroke-width="2"/><circle cx="108" cy="60" r="28" fill="#F43F5E" fill-opacity=".3" stroke="#FDA4AF" stroke-width="2"/><circle cx="80" cy="48" r="18" fill="#10B981" fill-opacity=".28" stroke="#6EE7B7" stroke-width="2"/><path d="M52 60C68 42 92 42 108 60" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><circle cx="52" cy="60" r="5" fill="#fff"/><circle cx="108" cy="60" r="5" fill="#fff"/></svg>` },
+    { badge: "WORLD & 1-ON-1 CHAT", title: "Conversations That Flow", body: "Jump into live World Chat with your community or start private 1-on-1 messages with real-time read receipts.", bg: "linear-gradient(135deg,#1E1B4B,#6D28D9,#38BDF844)", svg: `<svg width="160" height="120" viewBox="0 0 160 120" fill="none"><rect x="20" y="22" width="84" height="36" rx="14" fill="#8B5CF6"/><rect x="34" y="36" width="44" height="5" rx="2.5" fill="#fff" fill-opacity=".9"/><rect x="34" y="45" width="28" height="4" rx="2" fill="#fff" fill-opacity=".6"/><rect x="56" y="64" width="84" height="36" rx="14" fill="#221E33" stroke="#A78BFA" stroke-width="1.5"/><rect x="70" y="78" width="48" height="5" rx="2.5" fill="#F4F2FA" fill-opacity=".9"/><path d="M122 92l4 4 8-8" stroke="#10B981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>` },
+    { badge: "PRIVACY FIRST", title: "Safe Spaces by Design", body: "Your email stays private. Teen and adult communities stay separated, with one-tap block and report tools.", bg: "linear-gradient(135deg,#0E2F26,#2B1F4E,#8B5CF644)", svg: `<svg width="160" height="120" viewBox="0 0 160 120" fill="none"><path d="M80 18L116 32V60C116 82 99 98 80 105C61 98 44 82 44 60V32L80 18Z" fill="#8B5CF6" fill-opacity=".28" stroke="#10B981" stroke-width="2.5"/><path d="M67 60l9 9 18-19" stroke="#6EE7B7" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>` }
+  ];
+
+  function loadPrefs() {
+    try { return { darkTheme: true, onboardingDone: false, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") }; }
+    catch { return { darkTheme: true, onboardingDone: false }; }
+  }
+  const prefs = loadPrefs();
+  function savePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {} }
+
+  function readWorldKey() { return myUid ? "samevibe_world_read_" + myUid : ""; }
+  function loadWorldReadAt() {
+    const k = readWorldKey();
+    if (!k) return 0;
+    try { return parseInt(localStorage.getItem(k) || "0", 10) || 0; } catch { return 0; }
+  }
+  function saveWorldReadAt(ms) {
+    state.worldLastReadAt = ms;
+    const k = readWorldKey();
+    if (k) { try { localStorage.setItem(k, String(ms)); } catch {} }
+  }
+
+  const DEFAULT_SETTINGS = {
+    maintenanceMode: false,
+    maintenanceMessage: "SameVibe is undergoing scheduled maintenance. Please check back shortly.",
+    appVersion: APP_VERSION,
+    minSupportedVersion: APP_VERSION,
+    chatEnabled: true,
+    worldChatEnabled: true,
+    discoveryEnabled: true,
+    supportedInterests: [...DEFAULT_INTERESTS]
+  };
+
+  let state = {
+    darkTheme: prefs.darkTheme,
+    onboardingDone: prefs.onboardingDone,
+    signedIn: false,
+    email: "",
+    profile: null,
+    dbError: "",
+    users: [],
+    follows: [],
+    followersCount: 0,
+    blocks: [],
+    conversations: [],
+    activeMessages: [],
+    worldMessagesByRoom: { adult: [], teen: [] },
+    worldLastReadAt: 0,
+    announcements: [],
+    notifications: [],
+    reports: [],
+    logs: [],
+    adminConvTotal: 0,
+    settings: { ...DEFAULT_SETTINGS }
+  };
+
+  let ui = {
+    authChecking: isFirebaseConfigured,
+    profileLoading: false,
+    signingIn: false,
+    slide: 0,
+    tab: "discover",
+    search: "",
+    interest: "",
+    activeChatUid: null,
+    activeChatCid: null,
+    chatMenuOpen: false,
+    chatDraft: "",
+    showAdmin: false,
+    adminSection: "overview",
+    adminUserSearch: "",
+    reportFilter: "pending",
+    annPriority: "info",
+    adminWorldRoom: null,
+    worldDraft: "",
+    worldReplyTo: null,
+    setupDraft: { displayName: "", username: "", ageRange: "18-24", country: "India", bio: "", interests: ["Music","Gaming"], avatarUrl: "" },
+    lastSentMs: 0,
+    lastWorldSentMs: 0
+  };
+
+  let activeListeners = [];
+  let chatMsgListener = null;
+  let settingsListener = null;
+  let presenceAttachedFor = null;
+  let dataListenersAttachedKey = null;
+
+  function trackListener(ref, event, cb, onErr) {
+    const errFn = err => {
+      if (typeof onErr === "function") onErr(err);
+      else if (err && err.code !== "PERMISSION_DENIED") console.warn("RTDB error:", err.message);
+    };
+    ref.on(event, cb, errFn);
+    activeListeners.push({ ref, event, cb });
+  }
+  function clearDataListeners() {
+    activeListeners.forEach(({ ref, event, cb }) => { try { ref.off(event, cb); } catch {} });
+    activeListeners = [];
+    detachChatListener();
+    presenceAttachedFor = null;
+    dataListenersAttachedKey = null;
+  }
+  function detachChatListener() {
+    if (chatMsgListener) {
+      try { chatMsgListener.ref.off("value", chatMsgListener.cb); } catch {}
+      chatMsgListener = null;
+    }
+  }
+
+  function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
+  function safeAvatarUrl(url) {
+    const s = String(url || "").trim();
+    if (s.startsWith("data:image/") || s.startsWith("https://")) return s;
+    return "";
+  }
+  function initials(name) {
+    const p = String(name || "SV").trim().split(/\s+/).filter(Boolean);
+    return p.slice(0,2).map(x => x[0].toUpperCase()).join("") || "SV";
+  }
+  function relTime(ms) {
+    if (!ms) return "Just now";
+    const s = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+    if (s < 60) return "Just now";
+    if (s < 3600) return Math.floor(s / 60) + "m ago";
+    if (s < 86400) return Math.floor(s / 3600) + "h ago";
+    return Math.floor(s / 86400) + "d ago";
+  }
+  function clockTime(ms) { return new Date(ms || Date.now()).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
+  function isOutdated(cur, min) {
+    const a = String(cur).split(".").map(n => parseInt(n, 10) || 0);
+    const b = String(min).split(".").map(n => parseInt(n, 10) || 0);
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) < (b[i] || 0);
+    }
+    return false;
+  }
+  function sharedOf(a, b) { const set = new Set(a || []); return (b || []).filter(x => set.has(x)); }
+  function isAdmin() { return Boolean(state.email && state.email.toLowerCase() === ADMIN_EMAIL.toLowerCase()); }
+  function convId(uid) { return [myUid, uid].sort().join("__"); }
+  function findUser(uid) {
+    if (uid === myUid) return state.profile;
+    return state.users.find(u => u.uid === uid);
+  }
+  function isBlocked(uid) { return state.blocks.includes(uid); }
+  function normArr(obj) {
+    if (!obj || typeof obj !== "object") return [];
+    return Object.entries(obj)
+      .filter(([, v]) => v && typeof v === "object")
+      .map(([k, v]) => ({ id: k, ...v }));
+  }
+  function parseInterests(raw) {
+    if (Array.isArray(raw)) return raw.filter(Boolean);
+    if (typeof raw === "string") return raw.split(",").map(x => x.trim()).filter(Boolean);
+    return [...DEFAULT_INTERESTS];
+  }
+
+  function currentWorldRoomIsTeen() {
+    if (isAdmin() && ui.adminWorldRoom !== null) return ui.adminWorldRoom;
+    return Boolean(state.profile?.minorGroup);
+  }
+  function roomKey(isTeen) { return isTeen ? "teen" : "adult"; }
+  function visibleWorldMessages(isTeen) {
+    return (state.worldMessagesByRoom[roomKey(isTeen)] || [])
+      .filter(m => m.senderId === myUid || !isBlocked(m.senderId))
+      .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  }
+  function worldOnlineCount(isTeen) {
+    const others = state.users.filter(u => u.status === "active" && Boolean(u.minorGroup) === Boolean(isTeen) && !u.hideOnlineStatus && u.online && !isBlocked(u.uid)).length;
+    const includeMe = state.profile && Boolean(state.profile.minorGroup) === Boolean(isTeen) && !state.profile.hideOnlineStatus ? 1 : 0;
+    return others + includeMe;
+  }
+  function worldUnreadCount() {
+    if (!state.profile) return 0;
+    return visibleWorldMessages(Boolean(state.profile.minorGroup))
+      .filter(m => m.senderId !== myUid && (m.createdAt || 0) > (state.worldLastReadAt || 0)).length;
+  }
+
+  let toastTimer = null;
+  function showToast(msg, isError = false) {
+    const el = document.getElementById("toast");
+    if (!el) return;
+    el.textContent = msg;
+    el.className = "toast" + (isError ? " error" : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add("hidden"), 3200);
+  }
+
+  function logoSvg(size = 36) {
+    return `<span class="logo-mark" style="width:${size}px;height:${size}px">
+      <svg width="${Math.round(size*0.66)}" height="${Math.round(size*0.66)}" viewBox="0 0 32 32" fill="none">
+        <defs><linearGradient id="svG" x1="0" y1="0" x2="32" y2="32"><stop stop-color="#8B5CF6"/><stop offset="1" stop-color="#F43F5E"/></linearGradient></defs>
+        <path d="M5 17C8 10 12 10 16 17C20 24 24 24 27 17" stroke="url(#svG)" stroke-width="3.4" stroke-linecap="round"/>
+        <path d="M8 11C11 6 14 6 16 11" stroke="#10B981" stroke-width="2.4" stroke-linecap="round" opacity=".85"/>
+        <circle cx="24" cy="10" r="2.6" fill="#A78BFA"/>
+      </svg></span>`;
+  }
+
+  function avatarHtml(user, size = 48, showDot = false) {
+    const name = user?.displayName || "SV";
+    const url = safeAvatarUrl(user?.avatarUrl);
+    const dotSize = Math.max(10, Math.min(18, Math.round(size * 0.28)));
+    return `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${size >= 60 ? 22 : size >= 44 ? 15 : 12}px">
+      ${url ? `<img src="${esc(url)}" alt="${esc(name)} avatar" />` : esc(initials(name))}
+      ${showDot ? `<span class="online-dot" style="width:${dotSize}px;height:${dotSize}px"></span>` : ""}
+    </span>`;
+  }
+
+  function compressImage(file, cb) {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        const max = 256;
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        cb(canvas.toDataURL("image/jpeg", 0.72));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function applyTheme() { document.documentElement.setAttribute("data-theme", state.darkTheme ? "dark" : "light"); }
+
+  /* ================= FIREBASE LISTENERS ================= */
+  function attachSettingsListener() {
+    if (!db || settingsListener) return;
+    try {
+      const ref = db.ref("settings");
+      const cb = snap => {
+        const val = snap.val() || {};
+        state.settings = {
+          ...DEFAULT_SETTINGS,
+          ...val,
+          supportedInterests: parseInterests(val.supportedInterests)
+        };
+        if (!ui.authChecking) renderIfSafe();
+      };
+      ref.on("value", cb, err => {
+        console.warn("Settings read error:", err && err.message ? err.message : err);
+      });
+      settingsListener = { ref, cb };
+    } catch (err) {
+      console.warn("attachSettingsListener failed:", err);
+    }
+  }
+
+  function attachPresence() {
+    if (!db || !myUid || !state.profile || presenceAttachedFor === myUid) return;
+    presenceAttachedFor = myUid;
+    const userRef = db.ref("publicUsers/" + myUid);
+    const connRef = db.ref(".info/connected");
+    trackListener(connRef, "value", snap => {
+      if (snap.val() === true && myUid && state.profile) {
+        userRef.onDisconnect().update({
+          online: false,
+          lastSeen: firebase.database.ServerValue.TIMESTAMP
+        });
+        userRef.update({
+          online: !state.profile.hideOnlineStatus,
+          lastSeen: firebase.database.ServerValue.TIMESTAMP
+        }).catch(() => {});
+      }
+    });
+  }
+
+  function attachUsersListener() {
+    if (!db || !myUid) return;
+    state.dbError = "";
+    trackListener(
+      db.ref("publicUsers"),
+      "value",
+      snap => {
+        const raw = snap.val() || {};
+        const myP = raw[myUid] || null;
+        const others = Object.entries(raw)
+          .filter(([uid, u]) => uid !== myUid && u && u.displayName)
+          .map(([uid, u]) => ({ ...u, uid, interests: Array.isArray(u.interests) ? u.interests : [] }));
+
+        const hadProfile = Boolean(state.profile);
+        state.profile = myP ? { ...myP, uid: myUid, interests: Array.isArray(myP.interests) ? myP.interests : [] } : null;
+        state.users = others;
+        state.dbError = "";
+        ui.profileLoading = false;
+
+        if (state.profile && !hadProfile) {
+          attachPresence();
+          attachDataListeners();
+        }
+        renderIfSafe();
+      },
+      err => {
+        ui.profileLoading = false;
+        state.dbError = (err && err.code === "PERMISSION_DENIED")
+          ? "Realtime Database Rules block kar rahe hain (PERMISSION_DENIED). Firebase Console -> Realtime Database -> Rules me rules paste karke Publish karo."
+          : "Database error: " + (err && err.message ? err.message : "Connection failed");
+        render();
+      }
+    );
+  }
+
+  function attachDataListeners() {
+    if (!db || !myUid || !state.profile) return;
+    const room = roomKey(Boolean(state.profile.minorGroup));
+    const key = myUid + ":" + room + ":" + (isAdmin() ? "admin" : "user");
+    if (dataListenersAttachedKey === key) return;
+    dataListenersAttachedKey = key;
+
+    const roomsToWatch = isAdmin() ? ["adult", "teen"] : [room];
+    roomsToWatch.forEach(rk => {
+      const q = db.ref("worldMessages/" + rk).orderByChild("createdAt").limitToLast(100);
+      trackListener(q, "value", snap => {
+        const list = normArr(snap.val()).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        state.worldMessagesByRoom[rk] = list;
+        if (ui.tab === "world" && roomKey(currentWorldRoomIsTeen()) === rk && document.getElementById("worldMsgScroll")) {
+          saveWorldReadAt(Date.now());
+          patchWorldMessagesDom();
+        } else {
+          renderIfSafe();
+        }
+      });
+    });
+
+    trackListener(db.ref("userConversations/" + myUid), "value", snap => {
+      state.conversations = normArr(snap.val()).sort((a, b) => (b.lastMessageAt || 0) - (a.lastMessageAt || 0));
+      renderIfSafe();
+    });
+
+    trackListener(db.ref("follows/" + myUid), "value", snap => {
+      state.follows = snap.val() ? Object.keys(snap.val()) : [];
+      renderIfSafe();
+    });
+    trackListener(db.ref("followers/" + myUid), "value", snap => {
+      state.followersCount = snap.val() ? Object.keys(snap.val()).length : 0;
+      renderIfSafe();
+    });
+
+    trackListener(db.ref("blocks/" + myUid), "value", snap => {
+      state.blocks = snap.val() ? Object.keys(snap.val()) : [];
+      renderIfSafe();
+    });
+
+    trackListener(db.ref("announcements").limitToLast(30), "value", snap => {
+      state.announcements = normArr(snap.val()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      renderIfSafe();
+    });
+
+    trackListener(db.ref("notifications/" + myUid).limitToLast(50), "value", snap => {
+      state.notifications = normArr(snap.val()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      renderIfSafe();
+    });
+
+    if (isAdmin()) {
+      trackListener(db.ref("reports").limitToLast(100), "value", snap => {
+        state.reports = normArr(snap.val()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        renderIfSafe();
+      });
+      trackListener(db.ref("logs").limitToLast(100), "value", snap => {
+        state.logs = normArr(snap.val()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        renderIfSafe();
+      });
+      trackListener(db.ref("userConversations"), "value", snap => {
+        const all = snap.val() || {};
+        const uniq = new Set();
+        Object.values(all).forEach(map => {
+          if (map && typeof map === "object") Object.keys(map).forEach(cid => uniq.add(cid));
+        });
+        state.adminConvTotal = uniq.size;
+        if (ui.showAdmin) renderIfSafe();
+      });
+    }
+  }
+
+  function renderIfSafe() {
+    const active = document.activeElement;
+    const isTypingInChat = active && (active.id === "worldChatInput" || active.id === "chatInput" || active.id === "discoverSearch" || active.id === "adminUserInput");
+    const isTypingInSetup = active && ["setupName","setupUsername","setupBio","annTitle","annBody","setMaintMsg","setVer","setMinVer","setInterests"].includes(active.id);
+    if (isTypingInSetup || document.getElementById("modalRoot").innerHTML !== "") return;
+    if (isTypingInChat) {
+      if (active.id === "worldChatInput" && document.getElementById("worldMsgScroll")) { patchWorldMessagesDom(); return; }
+      if (active.id === "chatInput" && document.getElementById("msgScroll")) { patchChatMessagesDom(); return; }
+      return;
+    }
+    render();
+  }
+
+  /* ================= RENDERERS ================= */
+  function render() {
+    try {
+      applyTheme();
+      const root = document.getElementById("app");
+      if (!root) return;
+
+      if (ui.authChecking || ui.profileLoading) {
+        root.innerHTML = `<div class="center-screen" style="justify-content:center;gap:14px">
+          ${logoSvg(64)}
+          <div class="spinner"></div>
+          <h2 class="font-display">SameVibe</h2>
+          <p class="sub">${ui.profileLoading ? "Loading your profile..." : "Connecting to Firebase..."}</p>
+          ${ui.authChecking ? `<button class="btn-text" data-action="skip-wait">Wait khatam karo aur login dikhao</button>` : ""}
+        </div>`;
+        bindEvents();
+        return;
+      }
+
+      if (!state.signedIn) {
+        root.innerHTML = state.onboardingDone ? renderAuth() : renderOnboarding();
+        bindEvents();
+        return;
+      }
+
+      if (state.dbError && !state.profile) {
+        root.innerHTML = `<div class="center-screen" style="justify-content:center">
+          <div class="card card-strong" style="max-width:440px;width:100%;text-align:center;padding:28px;display:flex;flex-direction:column;align-items:center;gap:12px">
+            <div style="font-size:36px">⚠️</div>
+            <h2 style="font-size:20px;color:var(--error)">Database Connection Issue</h2>
+            <p class="sub" style="word-break:break-word">${esc(state.dbError)}</p>
+            <div class="btn-row" style="width:100%;margin-top:6px">
+              <button class="btn btn-primary" data-action="retry-db">Retry</button>
+              <button class="btn btn-outline" data-action="sign-out">Sign Out</button>
+            </div>
+          </div>
+        </div>`;
+        bindEvents();
+        return;
+      }
+
+      if (state.settings.maintenanceMode && !isAdmin()) {
+        root.innerHTML = renderLocked("Scheduled Maintenance", state.settings.maintenanceMessage);
+        bindEvents();
+        return;
+      }
+      if (isOutdated(APP_VERSION, state.settings.minSupportedVersion) && !isAdmin()) {
+        root.innerHTML = renderLocked("Update Required", `Please update SameVibe to version ${state.settings.minSupportedVersion} or newer to continue connecting safely.`);
+        bindEvents();
+        return;
+      }
+      if (!state.profile) {
+        root.innerHTML = renderProfileSetup();
+        bindEvents();
+        return;
+      }
+      if (state.profile.status === "suspended" || state.profile.status === "banned") {
+        root.innerHTML = renderLocked(
+          state.profile.status === "banned" ? "Account Banned" : "Account Suspended",
+          state.profile.moderationNote || "Your access to SameVibe has been restricted for violating community safety guidelines."
+        );
+        bindEvents();
+        return;
+      }
+      if (ui.tab === "world") saveWorldReadAt(Date.now());
+      root.innerHTML = renderShell() + (ui.activeChatUid ? renderChatRoom() : "") + (ui.showAdmin && isAdmin() ? renderAdmin() : "");
+      bindEvents();
+      if (ui.activeChatUid) {
+        const sc = document.getElementById("msgScroll");
+        if (sc) sc.scrollTop = sc.scrollHeight;
+      } else if (ui.tab === "world") {
+        const wsc = document.getElementById("worldMsgScroll");
+        if (wsc) wsc.scrollTop = wsc.scrollHeight;
+      }
+    } catch (err) {
+      const root = document.getElementById("app");
+      if (root) {
+        root.innerHTML = `<div class="center-screen" style="justify-content:center">
+          <div class="card card-strong" style="max-width:460px;width:100%;border-color:var(--error)">
+            <h2 style="color:var(--error);margin-bottom:8px">Render Error</h2>
+            <p style="font-size:13px;word-break:break-word">${esc(err && err.message ? err.message : String(err))}</p>
+          </div>
+        </div>`;
+      }
+    }
+  }
+
+  function renderOnboarding() {
+    const s = SLIDES[ui.slide];
+    const banner = firebaseInitError ? `<div class="err-box">${esc(firebaseInitError)}</div>` : "";
+    return `<div class="center-screen"><div class="center-inner">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div style="display:flex;align-items:center;gap:10px">${logoSvg(36)}<strong class="font-display" style="font-size:19px">SameVibe</strong></div>
+        <button class="btn-text" data-action="finish-onboarding">Skip</button>
+      </div>
+      ${banner}
+      <div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:18px">
+        <div class="slide-art" style="background:${s.bg}">${s.svg}</div>
+        <span class="pill shared" style="letter-spacing:.6px">${s.badge}</span>
+        <h1 style="font-size:30px;line-height:1.15">${s.title}</h1>
+        <p style="font-size:15px;color:var(--muted);max-width:390px">${s.body}</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:18px">
+        <div class="dots">${SLIDES.map((_,i) => `<span class="dot ${i===ui.slide?"active":""}"></span>`).join("")}</div>
+        <button class="btn btn-primary btn-full" style="height:54px;border-radius:16px" data-action="next-slide">${ui.slide < 2 ? "Next →" : "Get Started →"}</button>
+      </div>
+    </div></div>`;
+  }
+
+  function renderAuth() {
+    const notice = firebaseInitError
+      ? `<div class="err-box">${esc(firebaseInitError)}</div>`
+      : (!isFirebaseConfigured
+          ? `<div class="warn-box">⚠️ Pehle code ke top par apni <strong>FIREBASE_CONFIG</strong> paste karo, phir Google Sign-In kaam karega.</div>`
+          : (isLocalFile
+              ? `<div class="warn-box">⚠️ File local storage (<code>file://</code>) par khuli hai. Google Sign-In ke liye isko <strong>GitHub Pages / Vercel / Netlify</strong> par HTTPS link par host karo.</div>`
+              : ""));
+    return `<div class="center-screen auth-bg"><div class="center-inner">
+      <div></div>
+      <div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px">
+        ${logoSvg(84)}
+        <h1 style="font-size:32px">SameVibe</h1>
+        <p style="color:var(--muted);font-size:15px">Meet people on your frequency</p>
+        <div class="slide-art" style="height:170px;margin-top:6px;background:${SLIDES[0].bg}">${SLIDES[0].svg}</div>
+      </div>
+      <div class="card card-strong" style="display:flex;flex-direction:column;gap:14px;align-items:center;padding:22px">
+        <h3 style="font-size:19px">Sign in to start exploring</h3>
+        ${notice}
+        <div style="display:flex;gap:12px">
+          <span class="pill">🔒 Private Email</span>
+          <span class="pill">🛡️ Age-Safe</span>
+        </div>
+        <button class="btn btn-primary btn-full" style="height:54px;border-radius:16px" data-action="sign-in" ${ui.signingIn?"disabled":""}>${ui.signingIn?"Signing in...":"Continue with Google"}</button>
+        <button class="btn-text" data-action="replay-onboarding">How SameVibe works</button>
+      </div>
+    </div></div>`;
+  }
+
+  function renderLocked(title, message) {
+    return `<div class="center-screen" style="justify-content:center">
+      <div class="card card-strong" style="max-width:440px;width:100%;text-align:center;padding:28px;display:flex;flex-direction:column;align-items:center;gap:12px">
+        <div style="width:64px;height:64px;border-radius:50%;background:var(--secondary-container);display:flex;align-items:center;justify-content:center;font-size:28px">🛡️</div>
+        <h2 style="font-size:22px">${esc(title)}</h2>
+        <p style="color:var(--muted)">${esc(message)}</p>
+        <button class="btn btn-outline btn-full" style="margin-top:6px" data-action="sign-out">Sign Out</button>
+      </div>
+    </div>`;
+  }
+
+  function renderProfileSetup() {
+    const d = ui.setupDraft;
+    const interests = state.settings.supportedInterests;
+    return `<div class="setup-screen"><div class="setup-inner">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+        <div><h1 style="font-size:26px">Complete Your Profile</h1><p class="sub">Pick your vibe so we can match you with your crowd.</p></div>
+        <button class="btn-text" data-action="sign-out">Sign Out</button>
+      </div>
+      <div class="card card-strong" style="display:flex;flex-direction:column;gap:14px;padding:18px">
+        <div style="display:flex;align-items:center;gap:16px">
+          ${avatarHtml(d, 72)}
+          <div style="display:flex;flex-direction:column;gap:4px">
+            <label class="btn btn-outline" style="cursor:pointer">
+              📷 ${d.avatarUrl ? "Change Photo" : "Add Photo"}
+              <input type="file" accept="image/*" id="setupAvatarInput" class="hidden" />
+            </label>
+            <span class="hint">Auto-compressed locally for fast loading</span>
+          </div>
+        </div>
+        <div class="field"><label>Display Name *</label><input class="input" id="setupName" maxlength="40" value="${esc(d.displayName)}" /></div>
+        <div class="field"><label>Unique Username *</label><input class="input" id="setupUsername" maxlength="20" value="${esc(d.username)}" placeholder="your_handle" /><span class="hint">3–20 lowercase letters, numbers, or _</span></div>
+        <div class="field"><label>Age Range * (Locked for safety)</label>
+          <select class="select" id="setupAge">${AGE_RANGES.map(a => `<option value="${a.value}" ${d.ageRange===a.value?"selected":""}>${a.label}</option>`).join("")}</select>
+        </div>
+        <div class="safety-box">🛡️ For safety, 13–17 and 18+ communities cannot discover or message each other.</div>
+        <div class="field"><label>Country *</label>
+          <select class="select" id="setupCountry">${COUNTRIES.map(c => `<option value="${esc(c)}" ${d.country===c?"selected":""}>${esc(c)}</option>`).join("")}</select>
+        </div>
+        <div class="field"><label>Bio (optional)</label><textarea class="textarea" id="setupBio" maxlength="200" placeholder="Share what you're into...">${esc(d.bio)}</textarea><span class="hint">${d.bio.length}/200</span></div>
+        <div class="field"><label>Select Your Interests * (${d.interests.length}/14)</label>
+          <div class="chips">${interests.map(i => `<button class="chip ${d.interests.includes(i)?"active":""}" data-toggle-setup-interest="${esc(i)}">${esc(i)}</button>`).join("")}</div>
+        </div>
+        <button class="btn btn-primary btn-full" style="height:52px;border-radius:16px" data-action="complete-setup">Start Exploring</button>
+      </div>
+    </div></div>`;
+  }
+
+  function unreadChatsCount() { return state.conversations.reduce((s, c) => s + (c.unread || 0), 0); }
+  function unreadNotifsCount() { return state.notifications.filter(n => !n.seen).length; }
+
+  function renderNavItems() {
+    const tabs = [
+      { id: "discover", label: "Discover", icon: "🧭", badge: 0 },
+      { id: "world", label: "World", icon: "🌍", badge: ui.tab === "world" ? 0 : worldUnreadCount() },
+      { id: "chats", label: "Chats", icon: "💬", badge: unreadChatsCount() },
+      { id: "alerts", label: "Alerts", icon: "🔔", badge: unreadNotifsCount() },
+      { id: "profile", label: "Profile", icon: "👤", badge: 0 }
+    ];
+    return tabs.map(t => `<button class="nav-item ${ui.tab===t.id?"active":""}" data-tab="${t.id}">
+      <span class="nav-pill">${t.icon}${t.badge ? `<span class="badge">${t.badge>99?"99+":t.badge}</span>` : ""}</span>
+      <span>${t.label}</span>
+    </button>`).join("");
+  }
+
+  function renderShell() {
+    const titles = { discover:"Discover", world:"World Chat", chats:"Chats", alerts:"Alerts", profile:"Profile" };
+    const mainArea = ui.tab === "world"
+      ? renderWorldChat()
+      : `<main class="content-scroll"><div class="content-wrap">${
+          ui.tab === "discover" ? renderDiscover()
+          : ui.tab === "chats" ? renderChats()
+          : ui.tab === "alerts" ? renderAlerts()
+          : renderProfile()
+        }</div></main>`;
+
+    return `<div class="shell">
+      <nav class="nav-rail">${logoSvg(38)}${renderNavItems()}</nav>
+      <div class="shell-main">
+        <header class="topbar">
+          <div class="topbar-brand">${logoSvg(34)}<div><h2 class="font-display">${titles[ui.tab]}</h2><span>SameVibe</span></div></div>
+          <button class="icon-btn" data-action="toggle-theme" title="Switch dark or light theme">${state.darkTheme ? "☀️" : "🌙"}</button>
+        </header>
+        ${mainArea}
+        <nav class="bottom-nav">${renderNavItems()}</nav>
+      </div>
+    </div>`;
+  }
+
+  function renderDiscover() {
+    const me = state.profile;
+    const q = ui.search.trim().toLowerCase();
+    const list = state.users
+      .filter(u => u.status === "active" && u.allowDiscovery !== false && Boolean(u.minorGroup) === Boolean(me.minorGroup) && !isBlocked(u.uid))
+      .filter(u => !ui.interest || (u.interests || []).includes(ui.interest))
+      .filter(u => !q || (u.displayName || "").toLowerCase().includes(q) || (u.username || "").toLowerCase().includes(q))
+      .sort((a, b) => sharedOf(me.interests, b.interests).length - sharedOf(me.interests, a.interests).length);
+
+    let cards = "";
+    if (!state.settings.discoveryEnabled) {
+      cards = `<div class="card empty-card"><div style="font-size:38px">🧭</div><h3>Discovery Paused</h3><p class="sub">Administrators have temporarily paused profile discovery. Check back soon.</p></div>`;
+    } else if (!list.length) {
+      cards = `<div class="card empty-card"><div style="font-size:38px">🧭</div><h3>No matching people yet</h3><p class="sub">Try clearing filters, or invite friends in the same community to join SameVibe.</p></div>`;
+    } else {
+      cards = list.map(u => {
+        const shared = sharedOf(me.interests, u.interests);
+        const on = !u.hideOnlineStatus && u.online;
+        return `<div class="card" style="display:flex;flex-direction:column;gap:12px">
+          <div class="user-head">
+            ${avatarHtml(u, 54, on)}
+            <div class="user-meta">
+              <div class="user-name-row">
+                <span class="user-name">${esc(u.displayName)}</span>
+                ${shared.length ? `<span class="pill shared">${shared.length} shared</span>` : ""}
+              </div>
+              <div class="sub">@${esc(u.username)} · ${esc(u.country)}</div>
+              <div class="sub" style="margin-top:2px;color:${on?"var(--emerald)":"var(--muted)"}">${on ? "● Active now" : "Active " + relTime(u.lastSeen)}</div>
+            </div>
+          </div>
+          ${u.bio ? `<p class="bio-clamp">${esc(u.bio)}</p>` : ""}
+          <div class="chips">${(u.interests || []).slice(0,5).map(i => `<span class="pill ${shared.includes(i)?"shared":""}">${esc(i)}</span>`).join("")}</div>
+          <div class="btn-row">
+            <button class="btn btn-outline" data-view-user="${esc(u.uid)}">View Profile</button>
+            <button class="btn btn-primary" data-chat-user="${esc(u.uid)}">💬 Message</button>
+          </div>
+        </div>`;
+      }).join("");
+    }
+
+    return `<div class="search-row">
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input class="input" id="discoverSearch" value="${esc(ui.search)}" placeholder="Search username or name..." />
+          ${ui.search ? `<button class="clear-btn" data-action="clear-search">✕</button>` : ""}
+        </div>
+        <span class="refresh-box"><button class="icon-btn" data-action="refresh-discover" title="Refresh">↻</button></span>
+      </div>
+      <div class="chip-row">
+        <button class="chip ${!ui.interest?"active":""}" data-filter-interest="">All Vibes</button>
+        ${state.settings.supportedInterests.map(i => `<button class="chip ${ui.interest===i?"active":""}" data-filter-interest="${esc(i)}">${esc(i)}</button>`).join("")}
+      </div>
+      ${cards}`;
+  }
+
+  function buildWorldMessagesInner(isTeen) {
+    const roomLabel = isTeen ? "13–17 Teen Room" : "18+ Community";
+    const msgs = visibleWorldMessages(isTeen);
+    const notice = `<div class="world-notice">🛡️ Everyone in the <strong>${esc(roomLabel)}</strong> can see messages here. Be respectful and never share private contact info.</div>`;
+    if (!msgs.length) {
+      return notice + `<div style="margin:auto;text-align:center;color:var(--muted);padding:24px">No messages in ${esc(roomLabel)} yet. Be the first to say hello!</div>`;
+    }
+    return notice + msgs.map(m => {
+      const mine = m.senderId === myUid;
+      const senderObj = mine ? state.profile : (findUser(m.senderId) || { displayName: m.senderName || "Member", username: m.senderUsername || "user", avatarUrl: "", online: false, hideOnlineStatus: true });
+      const displayName = senderObj?.displayName || m.senderName || "Member";
+      const username = senderObj?.username || m.senderUsername || "user";
+      const isOn = !mine && senderObj && !senderObj.hideOnlineStatus && senderObj.online;
+      const replyHtml = m.replyTo && !m.deleted
+        ? `<div class="world-reply-quote">↩ <strong>@${esc(m.replyTo.username)}</strong>: ${esc(m.replyTo.text)}</div>`
+        : "";
+
+      return `<div class="world-msg ${mine?"mine":""}">
+        ${!mine ? `<button style="flex-shrink:0" data-view-user="${esc(m.senderId)}" title="View profile">${avatarHtml(senderObj, 34, isOn)}</button>` : ""}
+        ${mine && !m.deleted ? `<div class="world-msg-actions"><button class="icon-btn" data-world-delete="${esc(m.id)}" title="Delete message">🗑️</button></div>` : ""}
+        <div class="world-msg-col">
+          ${!mine ? `<button class="world-sender" data-view-user="${esc(m.senderId)}">${esc(displayName)} <span class="handle">@${esc(username)}</span>${m.isAdminSender ? `<span class="world-admin-badge">ADMIN</span>` : ""}</button>` : ""}
+          <div class="bubble ${m.deleted?"deleted":""}">
+            ${replyHtml}
+            <div>${esc(m.text)}</div>
+            <div class="bubble-meta">${clockTime(m.createdAt)}</div>
+          </div>
+        </div>
+        ${!mine && !m.deleted ? `<div class="world-msg-actions">
+          <button class="icon-btn" data-world-reply="${esc(m.id)}" title="Reply">↩</button>
+          <button class="icon-btn" data-world-report="${esc(m.id)}" title="Report message">🚩</button>
+          ${isAdmin() ? `<button class="icon-btn" data-world-delete="${esc(m.id)}" title="Remove as moderator">🗑️</button>` : ""}
+        </div>` : ""}
+      </div>`;
+    }).join("");
+  }
+
+  function patchWorldMessagesDom() {
+    const sc = document.getElementById("worldMsgScroll");
+    if (!sc) return;
+    const isTeen = currentWorldRoomIsTeen();
+    const nearBottom = (sc.scrollHeight - sc.scrollTop - sc.clientHeight) < 120;
+    sc.innerHTML = buildWorldMessagesInner(isTeen);
+    const sub = document.getElementById("worldOnlineSub");
+    if (sub) sub.textContent = `● ${worldOnlineCount(isTeen)} online · Everyone here sees all messages`;
+    bindWorldMsgActions();
+    if (nearBottom) sc.scrollTop = sc.scrollHeight;
+  }
+
+  function renderWorldChat() {
+    const isTeen = currentWorldRoomIsTeen();
+    const onlineCount = worldOnlineCount(isTeen);
+    const roomLabel = isTeen ? "13–17 Teen Room" : "18+ Community";
+    const paused = !state.settings.worldChatEnabled;
+    const canSend = !paused || isAdmin();
+    const replyBar = ui.worldReplyTo
+      ? `<div class="reply-bar">
+          <div class="reply-bar-text">↩ Replying to <strong>@${esc(ui.worldReplyTo.username)}</strong>: ${esc(ui.worldReplyTo.text)}</div>
+          <button class="icon-btn" style="min-width:28px;min-height:28px" data-action="cancel-world-reply">✕</button>
+        </div>`
+      : "";
+
+    return `<div class="world-shell">
+      <div class="world-bar">
+        <div class="world-bar-info">
+          <span style="font-size:20px">🌍</span>
+          <div>
+            <strong>All Chat · ${esc(roomLabel)}</strong>
+            <div class="sub" id="worldOnlineSub" style="color:var(--emerald)">● ${onlineCount} online · Everyone here sees all messages</div>
+          </div>
+        </div>
+        ${isAdmin() ? `<div class="chips">
+          <button class="chip ${!isTeen?"active":""}" data-world-room="adult">18+ Room</button>
+          <button class="chip ${isTeen?"active":""}" data-world-room="teen">13–17 Room</button>
+        </div>` : `<span class="pill online">Live Room</span>`}
+      </div>
+      ${paused ? `<div class="world-paused-bar">⚠️ World Chat is temporarily paused by administrators.${isAdmin() ? " (Admin override active)" : ""}</div>` : ""}
+      <div class="messages-scroll" id="worldMsgScroll">${buildWorldMessagesInner(isTeen)}</div>
+      ${replyBar}
+      <div class="composer">
+        <input class="input" id="worldChatInput" maxlength="500" value="${esc(ui.worldDraft)}" placeholder="${canSend ? "Message everyone in World Chat..." : "World Chat paused..."}" ${canSend ? "" : "disabled"} />
+        <button class="send-btn" id="worldChatSendBtn" data-action="send-world-msg" ${canSend ? "" : "disabled"}>➤</button>
+      </div>
+    </div>`;
+  }
+
+  function renderChats() {
+    const myTeen = Boolean(state.profile.minorGroup);
+    const wMsgs = visibleWorldMessages(myTeen);
+    const lastWorld = wMsgs[wMsgs.length - 1];
+    const wUnread = worldUnreadCount();
+    const wPreview = lastWorld
+      ? `${lastWorld.senderId === myUid ? "You" : (findUser(lastWorld.senderId)?.displayName || lastWorld.senderName)}: ${lastWorld.text}`
+      : "Say hello to everyone in your community!";
+
+    const worldPin = `<div class="world-pinned-card" data-action="open-world">
+      <div class="world-icon-circle">🌍</div>
+      <div style="flex:1;min-width:0">
+        <div class="conv-top">
+          <strong style="font-size:15px">World Chat (All Chat)</strong>
+          <span class="pill online" style="padding:2px 8px">${worldOnlineCount(myTeen)} online</span>
+        </div>
+        <div class="conv-bottom" style="margin-top:4px">
+          <span class="conv-preview" style="color:var(--text);opacity:.85">${esc(wPreview)}</span>
+          ${wUnread > 0 ? `<span class="unread-count">${wUnread}</span>` : ""}
+        </div>
+      </div>
+    </div>`;
+
+    if (!state.conversations.length) {
+      return worldPin + `<div class="card empty-card"><div style="font-size:38px">💬</div><h3>No private chats yet</h3><p class="sub">Join World Chat above, or head to Discover to start a 1-on-1 conversation!</p></div>`;
+    }
+    const privateList = state.conversations.map(c => {
+      const u = findUser(c.otherUid);
+      if (!u) return "";
+      const preview = (c.lastSenderId === myUid ? "You: " : "") + (c.lastMessage || "Say hello!");
+      return `<div class="card conv-item ${c.unread>0?"unread":""}" data-chat-user="${esc(u.uid)}">
+        ${avatarHtml(u, 50, !u.hideOnlineStatus && u.online)}
+        <div style="flex:1;min-width:0">
+          <div class="conv-top">
+            <strong style="font-size:15px">${esc(u.displayName)}</strong>
+            <span class="sub" style="color:${c.unread>0?"var(--primary)":"var(--muted)"}">${relTime(c.lastMessageAt)}</span>
+          </div>
+          <div class="conv-bottom" style="margin-top:3px">
+            <span class="conv-preview">${esc(preview)}</span>
+            ${c.unread > 0 ? `<span class="unread-count">${c.unread}</span>` : ""}
+          </div>
+        </div>
+      </div>`;
+    }).join("");
+
+    return worldPin + `<div style="font-size:12px;font-weight:700;color:var(--muted);margin-top:4px">Direct Messages</div>` + privateList;
+  }
+
+  function renderAlerts() {
+    if (!state.announcements.length && !state.notifications.length) {
+      return `<div class="card empty-card"><div style="font-size:38px">🔔</div><h3>All caught up</h3><p class="sub">New messages, followers, and official SameVibe announcements will appear here.</p></div>`;
+    }
+    const anns = state.announcements.length ? `<div style="font-size:13px;font-weight:700;color:var(--primary)">Official Announcements</div>` +
+      state.announcements.map(a => `<div class="ann-card ${esc(a.priority || "info")}">
+        <span style="font-size:20px">📢</span>
+        <div><strong>${esc(a.title)}</strong><p style="margin:3px 0">${esc(a.body)}</p><span class="sub">${esc((a.priority || "info").toUpperCase())} · ${relTime(a.createdAt)}</span></div>
+      </div>`).join("") : "";
+
+    const notifs = state.notifications.length ? `<div style="font-size:13px;font-weight:700;color:var(--muted);margin-top:6px">Activity</div>` +
+      state.notifications.map(n => {
+        const icon = n.type === "message" ? "💬" : n.type === "follow" ? "❤️" : "🛡️";
+        return `<div class="card notif-item ${!n.seen?"unread":""}" data-notif="${esc(n.id)}">
+          <span class="notif-icon" style="background:var(--surface-high)">${icon}</span>
+          <div style="flex:1;min-width:0"><strong>${esc(n.title)}</strong><div class="sub">${esc(n.body)}</div><div class="hint">${relTime(n.createdAt)}</div></div>
+          ${!n.seen ? `<span class="unread-dot"></span>` : ""}
+        </div>`;
+      }).join("") : "";
+
+    return anns + notifs;
+  }
+
+  function renderProfile() {
+    const p = state.profile;
+    return `<div class="card card-strong" style="display:flex;flex-direction:column;gap:15px;padding:20px">
+      <div class="user-head">
+        ${avatarHtml(p, 74, !p.hideOnlineStatus)}
+        <div class="user-meta">
+          <h2 style="font-size:22px">${esc(p.displayName)}</h2>
+          <div class="sub">@${esc(p.username)} · ${esc(p.country)}</div>
+          <div style="display:flex;gap:6px;margin-top:6px">
+            <span class="pill ${p.hideOnlineStatus?"":"online"}">${p.hideOnlineStatus ? "Presence Hidden" : "Online"}</span>
+            <span class="pill">${esc(p.ageRange)}</span>
+          </div>
+        </div>
+      </div>
+      <p style="color:${p.bio?"var(--text)":"var(--muted)"}">${esc(p.bio || "No bio added yet. Tap Edit Profile to tell people your vibe.")}</p>
+      <div class="btn-row">
+        <div class="stat-pill"><strong>${state.followersCount}</strong><span>Followers</span></div>
+        <div class="stat-pill"><strong>${state.follows.length}</strong><span>Following</span></div>
+        <div class="stat-pill"><strong>${(p.interests || []).length}</strong><span>Interests</span></div>
+      </div>
+      <div class="chips">${(p.interests || []).map(i => `<span class="pill shared">${esc(i)}</span>`).join("")}</div>
+      <div class="sub">🔒 Private email: ${esc(state.email)} · Joined ${relTime(p.createdAt)}</div>
+      <div class="btn-row">
+        <button class="btn btn-primary" data-action="edit-profile">✏️ Edit Profile</button>
+        <button class="btn btn-outline" data-action="toggle-theme">${state.darkTheme ? "☀️ Light" : "🌙 Dark"}</button>
+      </div>
+    </div>
+    ${isAdmin() ? `<div class="admin-shortcut">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span style="font-size:26px">🛡️</span>
+        <div><strong>Admin Control Center</strong><div class="sub">Metrics, reports, moderation & flags</div></div>
+      </div>
+      <button class="btn btn-primary" data-action="open-admin">Open</button>
+    </div>` : ""}
+    <div class="card" style="display:flex;flex-direction:column;gap:10px">
+      <h3>Account & Safety</h3>
+      <button class="btn btn-outline btn-full" data-action="sign-out">Sign Out</button>
+      <button class="btn btn-text danger btn-full" data-action="confirm-delete-account">🗑️ Delete Account Permanently</button>
+    </div>`;
+  }
+
+  function buildChatMessagesInner() {
+    const msgs = state.activeMessages;
+    if (!msgs.length) {
+      return `<div style="margin:auto;text-align:center;color:var(--muted);padding:24px">No messages yet. Break the ice with a friendly hello!</div>`;
+    }
+    return msgs.map(m => {
+      const mine = m.senderId === myUid;
+      return `<div class="msg-row ${mine?"mine":""}">
+        ${mine && !m.deleted ? `<button class="icon-btn" style="min-width:34px;min-height:34px;color:var(--muted)" data-delete-msg="${esc(m.id)}" title="Delete message">🗑️</button>` : ""}
+        <div class="bubble ${m.deleted?"deleted":""}">
+          <div>${esc(m.text)}</div>
+          <div class="bubble-meta">${clockTime(m.createdAt)} ${mine && !m.deleted ? `<span style="color:${m.status==="read"?"#6EE7B7":"rgba(255,255,255,.75)"}">✓✓</span>` : ""}</div>
+        </div>
+        ${!mine && !m.deleted ? `<button class="icon-btn" style="min-width:34px;min-height:34px;color:var(--muted)" data-report-msg="${esc(m.id)}" title="Report message">🚩</button>` : ""}
+      </div>`;
+    }).join("");
+  }
+
+  function patchChatMessagesDom() {
+    const sc = document.getElementById("msgScroll");
+    if (!sc) return;
+    const nearBottom = (sc.scrollHeight - sc.scrollTop - sc.clientHeight) < 120;
+    sc.innerHTML = buildChatMessagesInner();
+    bindChatMsgActions();
+    if (nearBottom) sc.scrollTop = sc.scrollHeight;
+  }
+
+  function renderChatRoom() {
+    const u = findUser(ui.activeChatUid);
+    if (!u) return "";
+    return `<div class="overlay">
+      <div class="overlay-header">
+        <button class="icon-btn" data-action="close-chat">←</button>
+        <div style="display:flex;align-items:center;gap:10px;flex:1;cursor:pointer" data-view-user="${esc(u.uid)}">
+          ${avatarHtml(u, 40, !u.hideOnlineStatus && u.online)}
+          <div><strong>${esc(u.displayName)}</strong><div class="sub">@${esc(u.username)}</div></div>
+        </div>
+        <button class="icon-btn" data-action="toggle-chat-menu">⋮</button>
+        ${ui.chatMenuOpen ? `<div class="menu-pop">
+          <button data-view-user="${esc(u.uid)}">👤 View Profile</button>
+          <button data-block-user="${esc(u.uid)}">🚫 ${isBlocked(u.uid)?"Unblock":"Block"} User</button>
+          <button style="color:var(--error)" data-report-user="${esc(u.uid)}">🚩 Report User</button>
+        </div>` : ""}
+      </div>
+      <div class="messages-scroll" id="msgScroll">${buildChatMessagesInner()}</div>
+      <div class="composer">
+        <input class="input" id="chatInput" maxlength="1000" value="${esc(ui.chatDraft)}" placeholder="Type a message..." />
+        <button class="send-btn" id="chatSendBtn" data-action="send-msg">➤</button>
+      </div>
+    </div>`;
+  }
+
+  function renderAdmin() {
+    const secs = [["overview","Overview"],["users","Users"],["reports","Reports"],["logs","Logs"],["settings","Settings"]];
+    let body = "";
+    if (ui.adminSection === "overview") {
+      const online = state.users.filter(u => u.online).length + (state.profile && !state.profile.hideOnlineStatus ? 1 : 0);
+      const pending = state.reports.filter(r => r.status === "pending").length;
+      const restricted = state.users.filter(u => u.status !== "active").length;
+      const adultWorld = (state.worldMessagesByRoom.adult || []).length;
+      const teenWorld = (state.worldMessagesByRoom.teen || []).length;
+      body = `<div class="metrics-grid">
+        <div class="metric-card"><span>Total Users</span><strong>${state.users.length + 1}</strong></div>
+        <div class="metric-card"><span>Online Now</span><strong>${online}</strong></div>
+        <div class="metric-card"><span>New (7d)</span><strong>${state.users.filter(u => Date.now()-(u.createdAt||0) < 7*864e5).length + (Date.now()-(state.profile?.createdAt||0)<7*864e5?1:0)}</strong></div>
+        <div class="metric-card"><span>Chats</span><strong>${state.adminConvTotal}</strong></div>
+        <div class="metric-card"><span>Reports</span><strong>${pending}</strong></div>
+        <div class="metric-card"><span>Restricted</span><strong>${restricted}</strong></div>
+      </div>
+      <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <div>
+          <strong>🌍 World Chat Rooms</strong>
+          <div class="sub">${adultWorld} msgs (18+) · ${teenWorld} msgs (13–17)</div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-outline" style="min-height:36px;padding:0 12px" data-action="open-world-admin">Open</button>
+          <button class="btn btn-danger" style="min-height:36px;padding:0 12px" data-action="confirm-clear-world">Clear</button>
+        </div>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column;gap:12px">
+        <h3>Broadcast Announcement</h3>
+        <input class="input" id="annTitle" maxlength="80" placeholder="Announcement title" />
+        <textarea class="textarea" id="annBody" maxlength="400" placeholder="Message to all users"></textarea>
+        <div class="chips">${["info","warning","urgent"].map(p => `<button class="chip ${p===ui.annPriority?"active":""}" data-ann-prio="${p}">${p[0].toUpperCase()+p.slice(1)}</button>`).join("")}</div>
+        <button class="btn btn-primary btn-full" data-action="publish-ann">Publish Announcement</button>
+      </div>`;
+    } else if (ui.adminSection === "users") {
+      const q = ui.adminUserSearch.toLowerCase();
+      const users = state.users.filter(u => !q || (u.username||"").toLowerCase().includes(q) || (u.displayName||"").toLowerCase().includes(q));
+      body = `<div class="search-row"><input class="input" id="adminUserInput" value="${esc(ui.adminUserSearch)}" placeholder="Search username..." /><button class="btn btn-primary" data-action="admin-search-users">Find</button></div>` +
+        (users.length ? users.map(u => `<div class="card" style="display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div><strong>${esc(u.displayName)} (@${esc(u.username)})</strong><div class="sub">${esc(u.ageRange)} · ${esc(u.country)}</div></div>
+            <span class="pill" style="color:${u.status==="active"?"var(--emerald)":"var(--error)"}">${esc((u.status||"active").toUpperCase())}</span>
+          </div>
+          <div class="chips">
+            ${u.status !== "active" ? `<button class="btn btn-outline" style="min-height:36px" data-admin-status="${esc(u.uid)}:active">Restore</button>` : ""}
+            ${u.status !== "suspended" ? `<button class="btn btn-outline" style="min-height:36px" data-admin-status="${esc(u.uid)}:suspended">Suspend</button>` : ""}
+            ${u.status !== "banned" ? `<button class="btn btn-danger" style="min-height:36px" data-admin-status="${esc(u.uid)}:banned">Ban</button>` : ""}
+          </div>
+        </div>`).join("") : `<div class="card empty-card"><p class="sub">No users found.</p></div>`);
+    } else if (ui.adminSection === "reports") {
+      const reps = state.reports.filter(r => r.status === ui.reportFilter);
+      body = `<div class="chips">${["pending","resolved","dismissed"].map(s => `<button class="chip ${ui.reportFilter===s?"active":""}" data-report-filter="${s}">${s[0].toUpperCase()+s.slice(1)}</button>`).join("")}</div>` +
+        (reps.length ? reps.map(r => `<div class="card" style="display:flex;flex-direction:column;gap:8px">
+          <strong>${esc((r.targetType||"report").replace(/_/g, " ").toUpperCase())} · ${esc(r.reason)}</strong>
+          <span class="sub">Reported: @${esc(findUser(r.reportedUserId)?.username || r.reportedUserId)} · ${relTime(r.createdAt)}</span>
+          ${r.messageSnapshot ? `<div class="card" style="padding:10px;background:var(--surface-high)">"${esc(r.messageSnapshot)}"</div>` : ""}
+          ${r.details ? `<span class="sub">Notes: ${esc(r.details)}</span>` : ""}
+          ${r.status === "pending" ? `<div class="chips">
+            ${r.messageId ? `<button class="btn btn-danger" style="min-height:36px" data-handle-report="${esc(r.id)}:resolved:del">Remove Msg</button>` : ""}
+            <button class="btn btn-danger" style="min-height:36px" data-handle-report="${esc(r.id)}:resolved:sus">Suspend</button>
+            <button class="btn btn-outline" style="min-height:36px" data-handle-report="${esc(r.id)}:resolved:none">Resolve</button>
+            <button class="btn btn-outline" style="min-height:36px" data-handle-report="${esc(r.id)}:dismissed:none">Dismiss</button>
+          </div>` : ""}
+        </div>`).join("") : `<div class="card empty-card"><p class="sub">No ${ui.reportFilter} reports.</p></div>`);
+    } else if (ui.adminSection === "logs") {
+      body = state.logs.length ? state.logs.map(l => `<div class="card"><strong>${esc(l.action)}</strong><div class="sub">Target: ${esc(l.target)} · ${relTime(l.createdAt)}</div>${l.reason?`<div class="hint">${esc(l.reason)}</div>`:""}</div>`).join("")
+        : `<div class="card empty-card"><p class="sub">No moderation history yet.</p></div>`;
+    } else {
+      const s = state.settings;
+      body = `<div class="card" style="display:flex;flex-direction:column;gap:12px">
+        <div class="toggle-row"><span>Maintenance Mode</span><label class="switch"><input type="checkbox" id="setMaint" ${s.maintenanceMode?"checked":""}/><span></span></label></div>
+        <div class="field"><label>Maintenance notice</label><input class="input" id="setMaintMsg" value="${esc(s.maintenanceMessage)}" /></div>
+        <div class="btn-row">
+          <div class="field"><label>App Version</label><input class="input" id="setVer" value="${esc(s.appVersion)}" /></div>
+          <div class="field"><label>Min Version</label><input class="input" id="setMinVer" value="${esc(s.minSupportedVersion)}" /></div>
+        </div>
+        <div class="toggle-row"><span>Real-Time 1-on-1 Chat Enabled</span><label class="switch"><input type="checkbox" id="setChat" ${s.chatEnabled?"checked":""}/><span></span></label></div>
+        <div class="toggle-row"><span>World Chat (All Chat) Enabled</span><label class="switch"><input type="checkbox" id="setWorldChat" ${s.worldChatEnabled?"checked":""}/><span></span></label></div>
+        <div class="toggle-row"><span>Discover Feed Enabled</span><label class="switch"><input type="checkbox" id="setDisc" ${s.discoveryEnabled?"checked":""}/><span></span></label></div>
+        <div class="field"><label>Supported Interests (comma-separated)</label><textarea class="textarea" id="setInterests">${esc(s.supportedInterests.join(", "))}</textarea></div>
+        <button class="btn btn-primary btn-full" data-action="save-settings">Save App Settings</button>
+      </div>`;
+    }
+    return `<div class="overlay">
+      <div class="overlay-header">
+        <button class="icon-btn" data-action="close-admin">←</button>
+        <div style="flex:1"><strong>Admin Control Center</strong><div class="sub">Firebase-verified moderation & config</div></div>
+        <button class="icon-btn" data-action="refresh-admin">↻</button>
+      </div>
+      <div class="content-scroll"><div class="content-wrap">
+        <div class="chip-row">${secs.map(([k,l]) => `<button class="chip ${ui.adminSection===k?"active":""}" data-admin-sec="${k}">${l}</button>`).join("")}</div>
+        ${body}
+      </div></div>
+    </div>`;
+  }
+
+  /* ================= MODALS ================= */
+  function closeModal() { document.getElementById("modalRoot").innerHTML = ""; }
+
+  function openUserSheet(uid) {
+    if (!uid || uid === myUid) return;
+    const u = findUser(uid);
+    if (!u) return showToast("This user profile is no longer available.", true);
+    const shared = sharedOf(state.profile.interests, u.interests);
+    const following = state.follows.includes(uid);
+    const blocked = isBlocked(uid);
+    const on = !u.hideOnlineStatus && u.online;
+    document.getElementById("modalRoot").innerHTML = `<div class="backdrop" id="modalBackdrop"><div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="user-head">
+        ${avatarHtml(u, 68, on)}
+        <div class="user-meta">
+          <h2 style="font-size:22px">${esc(u.displayName)}</h2>
+          <div class="sub">@${esc(u.username)} · ${esc(u.country)}</div>
+          <div class="sub" style="color:${on?"var(--emerald)":"var(--muted)"}">${esc(u.ageRange)} · ${on?"Online now":"Last seen "+relTime(u.lastSeen)}</div>
+        </div>
+      </div>
+      ${u.bio ? `<p>${esc(u.bio)}</p>` : ""}
+      <div class="btn-row">
+        <div class="stat-pill"><strong>${shared.length}</strong><span>Shared Vibes</span></div>
+        <div class="stat-pill"><strong>${(u.interests || []).length}</strong><span>Interests</span></div>
+        <div class="stat-pill"><strong>${following?"Following":"Connect"}</strong><span>Status</span></div>
+      </div>
+      <div class="chips">${(u.interests || []).map(i => `<span class="pill ${shared.includes(i)?"shared":""}">${esc(i)}</span>`).join("")}</div>
+      <div class="btn-row">
+        <button class="btn btn-outline" id="sheetFollow">${following?"Following":"Follow"}</button>
+        <button class="btn btn-primary" id="sheetMsg">💬 Message</button>
+      </div>
+      <div style="display:flex;justify-content:space-between">
+        <button class="btn-text" id="sheetBlock">🚫 ${blocked?"Unblock User":"Block User"}</button>
+        <button class="btn-text danger" id="sheetReport">🚩 Report Profile</button>
+      </div>
+    </div></div>`;
+    document.getElementById("modalBackdrop").onclick = e => { if (e.target.id === "modalBackdrop") closeModal(); };
+    document.getElementById("sheetFollow").onclick = async () => {
+      try {
+        const updates = {};
+        if (state.follows.includes(uid)) {
+          updates[`follows/${myUid}/${uid}`] = null;
+          updates[`followers/${uid}/${myUid}`] = null;
+          await db.ref().update(updates);
+          showToast(`Unfollowed @${u.username}`);
+        } else {
+          updates[`follows/${myUid}/${uid}`] = true;
+          updates[`followers/${uid}/${myUid}`] = true;
+          const nid = db.ref(`notifications/${uid}`).push().key;
+          updates[`notifications/${uid}/${nid}`] = {
+            type: "follow", actorId: myUid, title: "New Follower",
+            body: `@${state.profile.username} started following you.`,
+            seen: false, createdAt: firebase.database.ServerValue.TIMESTAMP
+          };
+          await db.ref().update(updates);
+          showToast(`Following @${u.username}`);
+        }
+        openUserSheet(uid);
+      } catch (err) { showToast(err.message || "Could not update follow status.", true); }
+    };
+    document.getElementById("sheetMsg").onclick = () => { closeModal(); openChat(uid); };
+    document.getElementById("sheetBlock").onclick = async () => { await toggleBlock(uid); openUserSheet(uid); };
+    document.getElementById("sheetReport").onclick = () => openReportDialog(uid, "profile", null);
+  }
+
+  function openReportDialog(targetUid, targetType, msgObj) {
+    const u = findUser(targetUid);
+    const title = targetType === "world_message"
+      ? "Report World Message"
+      : targetType === "message"
+        ? "Report Message"
+        : "Report @" + esc(u?.username || "user");
+
+    document.getElementById("modalRoot").innerHTML = `<div class="backdrop center" id="modalBackdrop"><div class="dialog">
+      <h3>${title}</h3>
+      <div>${REPORT_REASONS.map((r,i) => `<label class="radio-row"><input type="radio" name="repReason" value="${esc(r)}" ${i===0?"checked":""}/><span>${esc(r)}</span></label>`).join("")}</div>
+      <textarea class="textarea" id="repDetails" maxlength="300" placeholder="Additional details (optional)"></textarea>
+      <div class="btn-row" style="justify-content:flex-end">
+        <button class="btn btn-outline" id="repCancel">Cancel</button>
+        <button class="btn btn-danger" id="repSubmit">Submit Report</button>
+      </div>
+    </div></div>`;
+    document.getElementById("modalBackdrop").onclick = e => { if (e.target.id === "modalBackdrop") closeModal(); };
+    document.getElementById("repCancel").onclick = closeModal;
+    document.getElementById("repSubmit").onclick = async () => {
+      const reason = document.querySelector('input[name="repReason"]:checked')?.value || REPORT_REASONS[0];
+      const details = document.getElementById("repDetails").value.trim();
+      try {
+        await db.ref("reports").push({
+          reporterId: myUid,
+          reportedUserId: targetUid,
+          targetType,
+          room: targetType === "world_message" ? roomKey(currentWorldRoomIsTeen()) : "",
+          conversationId: targetType === "message" ? convId(targetUid) : "",
+          messageId: msgObj?.id || "",
+          messageSnapshot: msgObj?.text || "",
+          reason, details, status: "pending",
+          createdAt: firebase.database.ServerValue.TIMESTAMP
+        });
+        closeModal();
+        showToast("Report submitted. Our safety team will review it.");
+      } catch (err) { showToast(err.message || "Could not submit report.", true); }
+    };
+  }
+
+  function openEditProfileSheet() {
+    const p = state.profile;
+    let draft = { ...p, interests: [...(p.interests || [])] };
+    function draw() {
+      document.getElementById("modalRoot").innerHTML = `<div class="backdrop" id="modalBackdrop"><div class="sheet">
+        <div class="sheet-handle"></div>
+        <h2 style="font-size:22px">Edit Profile</h2>
+        <div style="display:flex;align-items:center;gap:14px">
+          ${avatarHtml(draft, 64)}
+          <label class="btn btn-outline" style="cursor:pointer">📷 Change Photo<input type="file" accept="image/*" id="editAvatar" class="hidden"/></label>
+        </div>
+        <div class="field"><label>Display Name</label><input class="input" id="editName" maxlength="40" value="${esc(draft.displayName)}" /></div>
+        <div class="field"><label>Username</label><input class="input" id="editUser" maxlength="20" value="${esc(draft.username)}" /></div>
+        <div class="field"><label>Country</label><select class="select" id="editCountry">${COUNTRIES.map(c => `<option ${draft.country===c?"selected":""}>${esc(c)}</option>`).join("")}</select></div>
+        <div class="field"><label>Bio</label><textarea class="textarea" id="editBio" maxlength="200">${esc(draft.bio)}</textarea></div>
+        <div class="field"><label>Interests (${draft.interests.length}/14)</label><div class="chips">${state.settings.supportedInterests.map(i => `<button class="chip ${draft.interests.includes(i)?"active":""}" data-edit-int="${esc(i)}">${esc(i)}</button>`).join("")}</div></div>
+        <div class="toggle-row"><span>Show my profile in Discover</span><label class="switch"><input type="checkbox" id="editDisc" ${draft.allowDiscovery!==false?"checked":""}/><span></span></label></div>
+        <div class="toggle-row"><span>Hide my online status</span><label class="switch"><input type="checkbox" id="editHide" ${draft.hideOnlineStatus?"checked":""}/><span></span></label></div>
+        <button class="btn btn-primary btn-full" id="editSave">Save Changes</button>
+      </div></div>`;
+      const sync = () => {
+        draft.displayName = document.getElementById("editName").value;
+        draft.username = document.getElementById("editUser").value.toLowerCase().replace(/[^a-z0-9_]/g,"");
+        draft.country = document.getElementById("editCountry").value;
+        draft.bio = document.getElementById("editBio").value;
+        draft.allowDiscovery = document.getElementById("editDisc").checked;
+        draft.hideOnlineStatus = document.getElementById("editHide").checked;
+      };
+      document.getElementById("modalBackdrop").onclick = e => { if (e.target.id === "modalBackdrop") closeModal(); };
+      document.getElementById("editAvatar").onchange = e => {
+        const f = e.target.files[0]; if (f) { sync(); compressImage(f, url => { draft.avatarUrl = url; draw(); }); }
+      };
+      document.querySelectorAll("[data-edit-int]").forEach(b => b.onclick = () => {
+        sync();
+        const k = b.dataset.editInt;
+        if (draft.interests.includes(k)) draft.interests = draft.interests.filter(x => x !== k);
+        else if (draft.interests.length < 14) draft.interests.push(k);
+        draw();
+      });
+      document.getElementById("editSave").onclick = async () => {
+        sync();
+        if (!draft.displayName.trim() || !/^[a-z0-9_]{3,20}$/.test(draft.username) || !draft.interests.length) {
+          return showToast("Check name, valid username (3–20 chars), and at least 1 interest.", true);
+        }
+        try {
+          const updates = {};
+          if (draft.username !== p.username) {
+            const snap = await db.ref("usernames/" + draft.username).once("value");
+            if (snap.exists() && snap.val() !== myUid) return showToast("That username is already taken.", true);
+            if (p.username) updates["usernames/" + p.username] = null;
+            updates["usernames/" + draft.username] = myUid;
+          }
+          updates[`publicUsers/${myUid}/displayName`] = draft.displayName.trim();
+          updates[`publicUsers/${myUid}/username`] = draft.username;
+          updates[`publicUsers/${myUid}/country`] = draft.country;
+          updates[`publicUsers/${myUid}/bio`] = draft.bio.trim();
+          updates[`publicUsers/${myUid}/interests`] = draft.interests;
+          updates[`publicUsers/${myUid}/avatarUrl`] = draft.avatarUrl || "";
+          updates[`publicUsers/${myUid}/allowDiscovery`] = draft.allowDiscovery;
+          updates[`publicUsers/${myUid}/hideOnlineStatus`] = draft.hideOnlineStatus;
+          updates[`publicUsers/${myUid}/online`] = !draft.hideOnlineStatus;
+          updates[`publicUsers/${myUid}/lastSeen`] = firebase.database.ServerValue.TIMESTAMP;
+          await db.ref().update(updates);
+          closeModal();
+          showToast("Profile updated!");
+        } catch (err) { showToast(err.message || "Could not update profile.", true); }
+      };
+    }
+    draw();
+  }
+
+  /* ================= ACTIONS ================= */
+  function openChat(uid) {
+    if (!state.settings.chatEnabled && !isAdmin()) return showToast("Chat is temporarily paused by administrators.", true);
+    const u = findUser(uid);
+    if (!u || u.status !== "active") return showToast("This user account is no longer available.", true);
+    if (Boolean(u.minorGroup) !== Boolean(state.profile.minorGroup)) return showToast("Messaging across age communities is blocked for safety.", true);
+    if (isBlocked(uid)) return showToast("Unblock this user to start chatting.", true);
+
+    detachChatListener();
+    const cid = convId(uid);
+    ui.activeChatUid = uid;
+    ui.activeChatCid = cid;
+    ui.chatMenuOpen = false;
+    ui.chatDraft = "";
+    state.activeMessages = [];
+
+    db.ref(`userConversations/${myUid}/${cid}`).update({ id: cid, otherUid: uid, unread: 0 }).catch(() => {});
+
+    const ref = db.ref("messages/" + cid).orderByChild("createdAt").limitToLast(100);
+    const cb = snap => {
+      const msgs = normArr(snap.val()).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      state.activeMessages = msgs;
+      msgs.forEach(m => {
+        if (m.senderId !== myUid && m.status !== "read") {
+          db.ref(`messages/${cid}/${m.id}/status`).set("read").catch(() => {});
+        }
+      });
+      if (document.getElementById("msgScroll")) patchChatMessagesDom();
+      else render();
+    };
+    ref.on("value", cb);
+    chatMsgListener = { ref, cb };
+    render();
+  }
+
+  async function toggleBlock(uid) {
+    const u = findUser(uid);
+    try {
+      if (isBlocked(uid)) {
+        await db.ref(`blocks/${myUid}/${uid}`).remove();
+        showToast(`Unblocked @${u?.username || "user"}`);
+      } else {
+        await db.ref(`blocks/${myUid}/${uid}`).set(true);
+        if (ui.activeChatUid === uid) { detachChatListener(); ui.activeChatUid = null; ui.activeChatCid = null; }
+        showToast(`Blocked @${u?.username || "user"}`);
+      }
+    } catch (err) { showToast(err.message || "Could not update block status.", true); }
+  }
+
+  function bindWorldMsgActions() {
+    const rk = roomKey(currentWorldRoomIsTeen());
+    document.querySelectorAll("[data-view-user]").forEach(el => {
+      el.onclick = () => { ui.chatMenuOpen = false; openUserSheet(el.dataset.viewUser); };
+    });
+    document.querySelectorAll("[data-world-reply]").forEach(el => el.onclick = () => {
+      const m = (state.worldMessagesByRoom[rk] || []).find(x => x.id === el.dataset.worldReply);
+      if (m && !m.deleted) {
+        const sender = m.senderId === myUid ? state.profile : findUser(m.senderId);
+        ui.worldReplyTo = {
+          id: m.id,
+          senderName: sender?.displayName || m.senderName || "Member",
+          username: sender?.username || m.senderUsername || "user",
+          text: m.text
+        };
+        render();
+        const wi = document.getElementById("worldChatInput");
+        if (wi) { wi.focus(); wi.setSelectionRange(wi.value.length, wi.value.length); }
+      }
+    });
+    document.querySelectorAll("[data-world-delete]").forEach(el => el.onclick = async () => {
+      const m = (state.worldMessagesByRoom[rk] || []).find(x => x.id === el.dataset.worldDelete);
+      if (!m || m.deleted) return;
+      try {
+        if (m.senderId === myUid) {
+          await db.ref(`worldMessages/${rk}/${m.id}`).update({ text: "This message was deleted.", deleted: true });
+          showToast("Message deleted.");
+        } else if (isAdmin()) {
+          await db.ref(`worldMessages/${rk}/${m.id}`).update({ text: "Removed by moderator.", deleted: true });
+          await db.ref("logs").push({
+            action: "WORLD_MSG_REMOVED",
+            target: "@" + (findUser(m.senderId)?.username || m.senderUsername || m.senderId),
+            reason: `Removed from ${rk} World Chat by admin`,
+            createdAt: firebase.database.ServerValue.TIMESTAMP
+          });
+          showToast("Message removed by moderator.");
+        }
+      } catch (err) { showToast(err.message || "Could not delete message.", true); }
+    });
+    document.querySelectorAll("[data-world-report]").forEach(el => el.onclick = () => {
+      const m = (state.worldMessagesByRoom[rk] || []).find(x => x.id === el.dataset.worldReport);
+      if (m && !m.deleted && m.senderId !== myUid) openReportDialog(m.senderId, "world_message", m);
+    });
+  }
+
+  function bindChatMsgActions() {
+    const cid = ui.activeChatCid;
+    document.querySelectorAll("[data-delete-msg]").forEach(el => el.onclick = async () => {
+      if (!cid) return;
+      try {
+        await db.ref(`messages/${cid}/${el.dataset.deleteMsg}`).update({ text: "This message was deleted.", deleted: true });
+        showToast("Message deleted.");
+      } catch (err) { showToast(err.message || "Could not delete message.", true); }
+    });
+    document.querySelectorAll("[data-report-msg]").forEach(el => el.onclick = () => {
+      const m = state.activeMessages.find(x => x.id === el.dataset.reportMsg);
+      if (m) openReportDialog(m.senderId, "message", m);
+    });
+  }
+
+  function bindEvents() {
+    bindWorldMsgActions();
+    bindChatMsgActions();
+
+    document.querySelectorAll("[data-action]").forEach(el => {
+      el.onclick = async () => {
+        const a = el.dataset.action;
+        if (a === "skip-wait") { ui.authChecking = false; render(); }
+        if (a === "retry-db") { ui.profileLoading = true; state.dbError = ""; clearDataListeners(); render(); attachUsersListener(); }
+        if (a === "next-slide") {
+          if (ui.slide < 2) ui.slide++;
+          else { prefs.onboardingDone = true; state.onboardingDone = true; savePrefs(); }
+          render();
+        }
+        if (a === "finish-onboarding") { prefs.onboardingDone = true; state.onboardingDone = true; savePrefs(); render(); }
+        if (a === "replay-onboarding") { prefs.onboardingDone = false; state.onboardingDone = false; ui.slide = 0; savePrefs(); render(); }
+        if (a === "toggle-theme") { prefs.darkTheme = !state.darkTheme; state.darkTheme = prefs.darkTheme; savePrefs(); render(); }
+        if (a === "clear-search") { ui.search = ""; render(); }
+        if (a === "refresh-discover") { showToast("Feed is synced live with Firebase."); }
+        if (a === "edit-profile") openEditProfileSheet();
+        if (a === "open-admin") { ui.showAdmin = true; render(); }
+        if (a === "close-admin") { ui.showAdmin = false; render(); }
+        if (a === "refresh-admin") { showToast("Admin metrics are synced live."); }
+        if (a === "close-chat") { detachChatListener(); ui.activeChatUid = null; ui.activeChatCid = null; ui.chatMenuOpen = false; ui.chatDraft = ""; render(); }
+        if (a === "toggle-chat-menu") { ui.chatMenuOpen = !ui.chatMenuOpen; render(); }
+        if (a === "open-world") { ui.tab = "world"; saveWorldReadAt(Date.now()); render(); }
+        if (a === "open-world-admin") { ui.showAdmin = false; ui.tab = "world"; saveWorldReadAt(Date.now()); render(); }
+        if (a === "cancel-world-reply") { ui.worldReplyTo = null; render(); }
+
+        if (a === "sign-in") {
+          if (!isFirebaseConfigured || !auth) return showToast(firebaseInitError || "Pehle code me FIREBASE_CONFIG paste karo.", true);
+          ui.signingIn = true; render();
+          const provider = new firebase.auth.GoogleAuthProvider();
+          try {
+            await auth.signInWithPopup(provider);
+          } catch (err) {
+            if (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment") {
+              showToast("Redirecting to Google Sign-In...");
+              try { await auth.signInWithRedirect(provider); }
+              catch (e2) { ui.signingIn = false; firebaseInitError = e2.message || "Sign-in failed."; render(); }
+              return;
+            }
+            if (err.code === "auth/unauthorized-domain") {
+              firebaseInitError = "Firebase Console -> Authentication -> Settings -> Authorized domains me apna site domain add karo.";
+            } else if (err.code !== "auth/popup-closed-by-user") {
+              firebaseInitError = err.message || "Google Sign-In failed.";
+            }
+            ui.signingIn = false; render();
+          }
+        }
+
+        if (a === "sign-out") {
+          try {
+            if (db && myUid && state.profile) {
+              await db.ref("publicUsers/" + myUid).update({ online: false, lastSeen: firebase.database.ServerValue.TIMESTAMP }).catch(() => {});
+            }
+            clearDataListeners();
+            state.dbError = "";
+            ui.activeChatUid = null; ui.activeChatCid = null; ui.showAdmin = false; ui.worldReplyTo = null; ui.adminWorldRoom = null;
+            if (auth) await auth.signOut();
+          } catch (err) { showToast(err.message || "Sign-out failed.", true); }
+        }
+
+        if (a === "complete-setup") {
+          const d = ui.setupDraft;
+          d.displayName = document.getElementById("setupName").value.trim();
+          d.username = document.getElementById("setupUsername").value.toLowerCase().replace(/[^a-z0-9_]/g,"");
+          d.ageRange = document.getElementById("setupAge").value;
+          d.country = document.getElementById("setupCountry").value;
+          d.bio = document.getElementById("setupBio").value.trim();
+          if (!d.displayName) return showToast("Enter your display name.", true);
+          if (!/^[a-z0-9_]{3,20}$/.test(d.username)) return showToast("Username must be 3–20 lowercase letters, numbers, or _.", true);
+          if (!d.interests.length) return showToast("Select at least one interest.", true);
+          try {
+            const snap = await db.ref("usernames/" + d.username).once("value");
+            if (snap.exists() && snap.val() !== myUid) return showToast("That username is already taken. Try another.", true);
+            const now = firebase.database.ServerValue.TIMESTAMP;
+            const profileObj = {
+              uid: myUid, displayName: d.displayName, username: d.username,
+              ageRange: d.ageRange, minorGroup: d.ageRange === "13-17",
+              country: d.country, bio: d.bio, interests: d.interests, avatarUrl: d.avatarUrl || "",
+              online: true, lastSeen: now, status: "active", allowDiscovery: true, hideOnlineStatus: false, createdAt: now
+            };
+            const updates = {};
+            updates[`publicUsers/${myUid}`] = profileObj;
+            updates[`privateUsers/${myUid}`] = { email: state.email };
+            updates[`usernames/${d.username}`] = myUid;
+            await db.ref().update(updates);
+            showToast(`Welcome to SameVibe, ${d.displayName}!`);
+          } catch (err) { showToast(err.message || "Could not create profile.", true); }
+        }
+
+        if (a === "send-msg") {
+          const inp = document.getElementById("chatInput");
+          const text = (inp ? inp.value : ui.chatDraft).trim();
+          if (!text || !ui.activeChatUid || !ui.activeChatCid) return;
+          if (!state.settings.chatEnabled && !isAdmin()) return showToast("Chat is temporarily paused.", true);
+          if (Date.now() - ui.lastSentMs < 650) return showToast("Slow down a moment before sending again.", true);
+          ui.lastSentMs = Date.now();
+          const cid = ui.activeChatCid;
+          const otherUid = ui.activeChatUid;
+          const now = firebase.database.ServerValue.TIMESTAMP;
+          try {
+            const msgId = db.ref("messages/" + cid).push().key;
+            const notifId = db.ref("notifications/" + otherUid).push().key;
+            const updates = {};
+            updates[`messages/${cid}/${msgId}`] = { senderId: myUid, text, status: "sent", deleted: false, createdAt: now };
+            updates[`userConversations/${myUid}/${cid}`] = { id: cid, otherUid, lastMessage: text, lastSenderId: myUid, lastMessageAt: now, unread: 0 };
+            updates[`userConversations/${otherUid}/${cid}/id`] = cid;
+            updates[`userConversations/${otherUid}/${cid}/otherUid`] = myUid;
+            updates[`userConversations/${otherUid}/${cid}/lastMessage`] = text;
+            updates[`userConversations/${otherUid}/${cid}/lastSenderId`] = myUid;
+            updates[`userConversations/${otherUid}/${cid}/lastMessageAt`] = now;
+            updates[`userConversations/${otherUid}/${cid}/unread`] = firebase.database.ServerValue.increment(1);
+            updates[`notifications/${otherUid}/${notifId}`] = {
+              type: "message", actorId: myUid, title: state.profile.displayName,
+              body: text.slice(0, 80), seen: false, createdAt: now
+            };
+            ui.chatDraft = "";
+            if (inp) inp.value = "";
+            await db.ref().update(updates);
+            const sc = document.getElementById("msgScroll");
+            if (sc) sc.scrollTop = sc.scrollHeight;
+          } catch (err) { showToast(err.message || "Could not send message.", true); }
+        }
+
+        if (a === "send-world-msg") {
+          if (!state.settings.worldChatEnabled && !isAdmin()) return showToast("World Chat is temporarily paused.", true);
+          const inp = document.getElementById("worldChatInput");
+          const text = (inp ? inp.value : ui.worldDraft).trim();
+          if (!text) return;
+          if (Date.now() - ui.lastWorldSentMs < 1100) return showToast("Slow down a moment before sending to World Chat.", true);
+          ui.lastWorldSentMs = Date.now();
+          const isTeen = currentWorldRoomIsTeen();
+          const rk = roomKey(isTeen);
+          const replySnapshot = ui.worldReplyTo ? { ...ui.worldReplyTo } : null;
+          ui.worldDraft = "";
+          ui.worldReplyTo = null;
+          if (inp) inp.value = "";
+          try {
+            await db.ref("worldMessages/" + rk).push({
+              senderId: myUid,
+              senderName: state.profile.displayName,
+              senderUsername: state.profile.username,
+              isAdminSender: isAdmin(),
+              minorGroup: isTeen,
+              text,
+              replyTo: replySnapshot,
+              deleted: false,
+              createdAt: firebase.database.ServerValue.TIMESTAMP
+            });
+            saveWorldReadAt(Date.now());
+            if (replySnapshot) render();
+            const wsc = document.getElementById("worldMsgScroll");
+            if (wsc) wsc.scrollTop = wsc.scrollHeight;
+            const wi = document.getElementById("worldChatInput");
+            if (wi) wi.focus();
+          } catch (err) {
+            ui.worldDraft = text;
+            showToast(err.message || "Could not send to World Chat.", true);
+          }
+        }
+
+        if (a === "confirm-clear-world") {
+          document.getElementById("modalRoot").innerHTML = `<div class="backdrop center" id="modalBackdrop"><div class="dialog">
+            <h3>Clear World Chat?</h3>
+            <p class="sub">This will permanently remove all messages from both 18+ and 13–17 World Chat rooms.</p>
+            <div class="btn-row"><button class="btn btn-outline" id="clrCancel">Cancel</button><button class="btn btn-danger" id="clrConfirm">Clear All</button></div>
+          </div></div>`;
+          document.getElementById("modalBackdrop").onclick = e => { if (e.target.id === "modalBackdrop") closeModal(); };
+          document.getElementById("clrCancel").onclick = closeModal;
+          document.getElementById("clrConfirm").onclick = async () => {
+            try {
+              await db.ref("worldMessages").remove();
+              await db.ref("logs").push({ action: "WORLD_CHAT_CLEARED", target: "all_rooms", reason: "Cleared via Admin Center", createdAt: firebase.database.ServerValue.TIMESTAMP });
+              closeModal(); showToast("World Chat cleared.");
+            } catch (err) { showToast(err.message || "Failed to clear World Chat.", true); }
+          };
+        }
+
+        if (a === "confirm-delete-account") {
+          document.getElementById("modalRoot").innerHTML = `<div class="backdrop center" id="modalBackdrop"><div class="dialog">
+            <h3>Delete Account Permanently?</h3>
+            <p class="sub">Your SameVibe profile, username reservation, and private preferences will be removed permanently. This cannot be undone.</p>
+            <div class="btn-row"><button class="btn btn-outline" id="delCancel">Cancel</button><button class="btn btn-danger" id="delConfirm">Delete Forever</button></div>
+          </div></div>`;
+          document.getElementById("modalBackdrop").onclick = e => { if (e.target.id === "modalBackdrop") closeModal(); };
+          document.getElementById("delCancel").onclick = closeModal;
+          document.getElementById("delConfirm").onclick = async () => {
+            try {
+              const updates = {};
+              const uname = state.profile?.username;
+              if (uname) updates[`usernames/${uname}`] = null;
+              state.follows.forEach(t => { updates[`followers/${t}/${myUid}`] = null; });
+              updates[`publicUsers/${myUid}`] = null;
+              updates[`privateUsers/${myUid}`] = null;
+              updates[`follows/${myUid}`] = null;
+              updates[`blocks/${myUid}`] = null;
+              updates[`notifications/${myUid}`] = null;
+              updates[`userConversations/${myUid}`] = null;
+              await db.ref().update(updates);
+              clearDataListeners();
+              await auth.currentUser.delete();
+              closeModal();
+              showToast("Your account has been permanently deleted.");
+            } catch (err) {
+              closeModal();
+              if (err.code === "auth/requires-recent-login") {
+                showToast("Security ke liye ek baar Sign Out karke dobara Sign In karo, phir delete karo.", true);
+              } else {
+                showToast(err.message || "Could not delete account.", true);
+              }
+            }
+          };
+        }
+
+        if (a === "publish-ann") {
+          const title = document.getElementById("annTitle").value.trim();
+          const body = document.getElementById("annBody").value.trim();
+          if (!title || !body) return showToast("Enter title and message.", true);
+          try {
+            await db.ref("announcements").push({ title, body, priority: ui.annPriority, createdAt: firebase.database.ServerValue.TIMESTAMP });
+            ui.annPriority = "info";
+            showToast("Announcement published!");
+            render();
+          } catch (err) { showToast(err.message || "Could not publish announcement.", true); }
+        }
+
+        if (a === "admin-search-users") { ui.adminUserSearch = document.getElementById("adminUserInput").value; render(); }
+
+        if (a === "save-settings") {
+          const list = document.getElementById("setInterests").value.split(",").map(x => x.trim()).filter(Boolean);
+          try {
+            await db.ref("settings").set({
+              maintenanceMode: document.getElementById("setMaint").checked,
+              maintenanceMessage: document.getElementById("setMaintMsg").value.trim(),
+              appVersion: document.getElementById("setVer").value.trim() || APP_VERSION,
+              minSupportedVersion: document.getElementById("setMinVer").value.trim() || APP_VERSION,
+              chatEnabled: document.getElementById("setChat").checked,
+              worldChatEnabled: document.getElementById("setWorldChat").checked,
+              discoveryEnabled: document.getElementById("setDisc").checked,
+              supportedInterests: list.length ? list : [...DEFAULT_INTERESTS]
+            });
+            showToast("App settings saved!");
+          } catch (err) { showToast(err.message || "Could not save settings.", true); }
+        }
+      };
+    });
+
+    document.querySelectorAll("[data-tab]").forEach(el => el.onclick = () => {
+      ui.tab = el.dataset.tab;
+      if (ui.tab === "world") saveWorldReadAt(Date.now());
+      render();
+    });
+    document.querySelectorAll("[data-world-room]").forEach(el => el.onclick = () => {
+      ui.adminWorldRoom = el.dataset.worldRoom === "teen";
+      ui.worldReplyTo = null;
+      render();
+    });
+    document.querySelectorAll("[data-filter-interest]").forEach(el => el.onclick = () => { ui.interest = el.dataset.filterInterest; render(); });
+    document.querySelectorAll("[data-chat-user]").forEach(el => el.onclick = () => openChat(el.dataset.chatUser));
+    document.querySelectorAll("[data-block-user]").forEach(el => el.onclick = () => { ui.chatMenuOpen = false; toggleBlock(el.dataset.blockUser); });
+    document.querySelectorAll("[data-report-user]").forEach(el => el.onclick = () => { ui.chatMenuOpen = false; openReportDialog(el.dataset.reportUser, "profile", null); });
+
+    document.querySelectorAll("[data-notif]").forEach(el => el.onclick = async () => {
+      const n = state.notifications.find(x => x.id === el.dataset.notif);
+      if (!n) return;
+      db.ref(`notifications/${myUid}/${n.id}/seen`).set(true).catch(() => {});
+      if (n.type === "message" && n.actorId) openChat(n.actorId);
+      else if (n.type === "follow" && n.actorId) openUserSheet(n.actorId);
+    });
+
+    document.querySelectorAll("[data-toggle-setup-interest]").forEach(el => el.onclick = () => {
+      const k = el.dataset.toggleSetupInterest;
+      const d = ui.setupDraft;
+      d.displayName = document.getElementById("setupName").value;
+      d.username = document.getElementById("setupUsername").value;
+      d.ageRange = document.getElementById("setupAge").value;
+      d.country = document.getElementById("setupCountry").value;
+      d.bio = document.getElementById("setupBio").value;
+      if (d.interests.includes(k)) d.interests = d.interests.filter(x => x !== k);
+      else if (d.interests.length < 14) d.interests.push(k);
+      render();
+    });
+
+    document.querySelectorAll("[data-admin-sec]").forEach(el => el.onclick = () => { ui.adminSection = el.dataset.adminSec; render(); });
+    document.querySelectorAll("[data-ann-prio]").forEach(el => el.onclick = () => {
+      ui.annPriority = el.dataset.annPrio;
+      document.querySelectorAll("[data-ann-prio]").forEach(x => x.classList.toggle("active", x === el));
+    });
+    document.querySelectorAll("[data-report-filter]").forEach(el => el.onclick = () => { ui.reportFilter = el.dataset.reportFilter; render(); });
+
+    document.querySelectorAll("[data-admin-status]").forEach(el => el.onclick = async () => {
+      const [uid, status] = el.dataset.adminStatus.split(":");
+      const u = findUser(uid); if (!u) return;
+      try {
+        await db.ref(`publicUsers/${uid}/status`).set(status);
+        await db.ref("logs").push({ action: "USER_" + status.toUpperCase(), target: "@" + u.username, reason: "Moderation action via Admin Center", createdAt: firebase.database.ServerValue.TIMESTAMP });
+        showToast(`User status updated to ${status}.`);
+      } catch (err) { showToast(err.message || "Could not update user status.", true); }
+    });
+
+    document.querySelectorAll("[data-handle-report]").forEach(el => el.onclick = async () => {
+      const [id, status, act] = el.dataset.handleReport.split(":");
+      const r = state.reports.find(x => x.id === id); if (!r) return;
+      try {
+        const updates = {};
+        updates[`reports/${id}/status`] = status;
+        if (act === "del" && r.messageId) {
+          if (r.targetType === "world_message") {
+            const rk = r.room === "teen" ? "teen" : "adult";
+            updates[`worldMessages/${rk}/${r.messageId}/text`] = "Removed by moderator.";
+            updates[`worldMessages/${rk}/${r.messageId}/deleted`] = true;
+          } else if (r.conversationId) {
+            updates[`messages/${r.conversationId}/${r.messageId}/text`] = "Removed by moderator.";
+            updates[`messages/${r.conversationId}/${r.messageId}/deleted`] = true;
+          }
+        }
+        if (act === "sus" && r.reportedUserId) {
+          updates[`publicUsers/${r.reportedUserId}/status`] = "suspended";
+        }
+        await db.ref().update(updates);
+        await db.ref("logs").push({ action: "REPORT_" + status.toUpperCase(), target: r.reportedUserId || id, reason: r.reason || "", createdAt: firebase.database.ServerValue.TIMESTAMP });
+        showToast(`Report marked ${status}.`);
+      } catch (err) { showToast(err.message || "Could not handle report.", true); }
+    });
+
+    const ds = document.getElementById("discoverSearch");
+    if (ds) ds.oninput = e => { ui.search = e.target.value; render(); const n = document.getElementById("discoverSearch"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
+    const sa = document.getElementById("setupAvatarInput");
+    if (sa) sa.onchange = e => { const f = e.target.files[0]; if (f) compressImage(f, url => { ui.setupDraft.avatarUrl = url; render(); }); };
+    const ci = document.getElementById("chatInput");
+    if (ci) {
+      ci.oninput = e => { ui.chatDraft = e.target.value; };
+      ci.onkeydown = e => { if (e.key === "Enter") document.getElementById("chatSendBtn").click(); };
+    }
+    const wi = document.getElementById("worldChatInput");
+    if (wi) {
+      wi.oninput = e => { ui.worldDraft = e.target.value; };
+      wi.onkeydown = e => { if (e.key === "Enter") document.getElementById("worldChatSendBtn").click(); };
+    }
+  }
+
+  /* ================= AUTH BOOTSTRAP ================= */
+  const updateOnline = () => {
+    const b = document.getElementById("offlineBanner");
+    if (b) b.classList.toggle("hidden", navigator.onLine);
+  };
+  window.addEventListener("online", updateOnline);
+  window.addEventListener("offline", updateOnline);
+  updateOnline();
+
+  // Immediately render UI so screen never stays empty black
+  render();
+
+  if (isFirebaseConfigured && auth && db) {
+    let authResolved = false;
+    const authFallbackTimer = setTimeout(() => {
+      if (!authResolved) {
+        ui.authChecking = false;
+        if (!firebaseInitError) {
+          firebaseInitError = isLocalFile
+            ? "Local file par Firebase Auth hang ho raha hai. Is HTML ko GitHub Pages / Vercel par upload karke kholo."
+            : "Firebase se response slow aa raha hai — internet ya authorized domain check karo.";
+        }
+        render();
+      }
+    }, 4500);
+
+    attachSettingsListener();
+    auth.getRedirectResult().catch(err => {
+      if (err && err.code && err.code !== "auth/operation-not-supported-in-this-environment") {
+        showToast(err.message || "Sign-in redirect failed.", true);
+      }
+    });
+
+    auth.onAuthStateChanged(
+      user => {
+        authResolved = true;
+        clearTimeout(authFallbackTimer);
+        firebaseInitError = "";
+        ui.authChecking = false;
+        ui.signingIn = false;
+        clearDataListeners();
+
+        if (!user) {
+          myUid = null;
+          state.signedIn = false;
+          state.email = "";
+          state.profile = null;
+          state.dbError = "";
+          state.users = [];
+          state.conversations = [];
+          state.activeMessages = [];
+          state.worldMessagesByRoom = { adult: [], teen: [] };
+          state.follows = [];
+          state.followersCount = 0;
+          state.blocks = [];
+          state.announcements = [];
+          state.notifications = [];
+          state.reports = [];
+          state.logs = [];
+          state.adminConvTotal = 0;
+          ui.profileLoading = false;
+          render();
+          return;
+        }
+
+        myUid = user.uid;
+        state.signedIn = true;
+        state.email = user.email || "";
+        state.worldLastReadAt = loadWorldReadAt();
+        const suggested = (user.email || "user").split("@")[0].toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 18);
+        if (!ui.setupDraft.displayName) ui.setupDraft.displayName = user.displayName || "SameVibe Member";
+        if (!ui.setupDraft.username) ui.setupDraft.username = suggested.length >= 3 ? suggested : "vibe_" + myUid.slice(0, 5).toLowerCase();
+        ui.profileLoading = true;
+        render();
+        attachUsersListener();
+      },
+      err => {
+        authResolved = true;
+        clearTimeout(authFallbackTimer);
+        ui.authChecking = false;
+        firebaseInitError = "Auth error: " + (err && err.message ? err.message : String(err));
+        render();
+      }
+    );
+  }
+})();
+</script>
+</body>
+</html>
